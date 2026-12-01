@@ -59,6 +59,18 @@ function status_badge(string $s): string {
     return '<span class="badge badge-' . ($map[$s] ?? 'gray') . '">' . e(ucwords(str_replace('_',' ',$s))) . '</span>';
 }
 function post(string $k, $d = ''): string { return (string)($_POST[$k] ?? $d); }
+function date_filter_sql(string $value): string {
+    $value = trim($value);
+    foreach (['d/m/Y', 'Y-m-d'] as $format) {
+        $date = DateTime::createFromFormat('!' . $format, $value);
+        if ($date && $date->format($format) === $value) return $date->format('Y-m-d');
+    }
+    return '';
+}
+function date_filter_display(string $value): string {
+    $sql = date_filter_sql($value);
+    return $sql ? DateTime::createFromFormat('!Y-m-d', $sql)->format('d/m/Y') : '';
+}
 
 // ============================================================
 // ROUTING PARAMS
@@ -169,7 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'bahan_store':
                 $pdo->prepare("INSERT INTO bahan_baku (nama_bahan, satuan) VALUES (?,?)")
                     ->execute([post('nama_bahan'), post('satuan')]);
-                flash('success', 'Bahan ditambahkan.'); redirect('?page=bahan');
+                flash('success', 'Bahan ditambahkan.'); redirect($page === 'stok' ? '?page=stok' : '?page=bahan');
 
             case 'bahan_update':
                 $pdo->prepare("UPDATE bahan_baku SET nama_bahan=?, satuan=? WHERE id_bahan=?")
@@ -470,7 +482,7 @@ function render_sekolah_index(PDO $pdo): void {
     <?php else: ?><table>
         <tr><th>Nama</th><th>Jenjang</th><th>Alamat</th><th>Siswa</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><a href="?page=sekolah&action=show&id=<?= $r['id_sekolah'] ?>"><?= e($r['nama_sekolah']) ?></a></td>
+            <td><strong><?= e($r['nama_sekolah']) ?></strong></td>
             <td><?= e($r['jenjang']) ?></td><td><?= e($r['alamat']) ?></td><td><?= (int)$r['jml'] ?></td>
             <td>
                 <a class="btn btn-secondary btn-sm" href="?page=sekolah&action=edit&id=<?= $r['id_sekolah'] ?>">Edit</a>
@@ -485,12 +497,18 @@ function render_sekolah_index(PDO $pdo): void {
 }
 
 function render_sekolah_form(PDO $pdo): void {
-    $editing = ($_GET['action'] ?? '') === 'edit';
+    $editing = in_array($_GET['action'] ?? '', ['edit','show'], true);
     $row = ['id_sekolah'=>'','nama_sekolah'=>'','alamat'=>'','jenjang'=>'SD'];
     if ($editing && !empty($_GET['id'])) {
         $st = $pdo->prepare("SELECT * FROM sekolah WHERE id_sekolah=?");
         $st->execute([(int)$_GET['id']]);
         $row = $st->fetch() ?: $row;
+    }
+    $siswa = [];
+    if ($editing && !empty($row['id_sekolah'])) {
+        $st = $pdo->prepare("SELECT * FROM siswa WHERE id_sekolah=? ORDER BY kelas, nama_siswa");
+        $st->execute([(int)$row['id_sekolah']]);
+        $siswa = $st->fetchAll();
     }
     ?>
     <h1><?= $editing ? 'Edit' : 'Tambah' ?> Sekolah</h1>
@@ -508,6 +526,27 @@ function render_sekolah_form(PDO $pdo): void {
         <button class="btn btn-primary">Simpan</button>
         <a href="?page=sekolah" class="btn btn-secondary">Batal</a>
     </form>
+    <?php if ($editing && !empty($row['id_sekolah'])): ?>
+    <div class="card">
+        <div class="flex justify-between mb-2"><h2>Daftar Siswa</h2>
+            <a class="btn btn-primary btn-sm" href="?page=siswa&action=create&id_sekolah=<?= (int)$row['id_sekolah'] ?>">+ Tambah Siswa</a></div>
+        <?php if (!$siswa): ?><p class="text-muted">Belum ada siswa.</p>
+        <?php else:
+            $kelasGroups = [];
+            foreach ($siswa as $sw) $kelasGroups[$sw['kelas']][] = $sw;
+            foreach ($kelasGroups as $kelas => $classRows): ?>
+                <div class="class-group school-detail-class">
+                    <div class="class-heading"><strong>Kelas <?= e($kelas) ?></strong><span><?= count($classRows) ?> siswa</span></div>
+                    <div class="student-list">
+                    <?php foreach ($classRows as $sw): ?><div class="student-row">
+                        <a href="?page=siswa&action=show&id_sekolah=<?= (int)$row['id_sekolah'] ?>&id_siswa=<?= $sw['id_siswa'] ?>"><strong><?= e($sw['nama_siswa']) ?></strong><small>ID <?= (int)$sw['id_siswa'] ?></small></a>
+                        <a class="btn btn-secondary btn-sm" href="?page=siswa&action=edit&id_sekolah=<?= (int)$row['id_sekolah'] ?>&id_siswa=<?= $sw['id_siswa'] ?>">Edit</a>
+                    </div><?php endforeach ?>
+                    </div>
+                </div>
+            <?php endforeach; endif ?>
+    </div>
+    <?php endif ?>
     <?php
 }
 
@@ -527,24 +566,22 @@ function render_sekolah_show(PDO $pdo): void {
         <a class="btn btn-primary btn-sm" href="?page=siswa&action=create&id_sekolah=<?= $id ?>">+ Tambah Siswa</a>
     </p>
     <div class="card">
-        <h2>Daftar Siswa (<?= count($siswa) ?>)</h2>
+        <h2>Daftar Siswa</h2>
         <?php if (!$siswa): ?><p class="text-muted">Belum ada siswa.</p>
-        <?php else: ?><table>
-            <tr><th>ID</th><th>Nama</th><th>Kelas</th><th>Aksi</th></tr>
-            <?php foreach ($siswa as $sw): ?><tr>
-                <td><?= (int)$sw['id_siswa'] ?></td>
-                <td><a href="?page=siswa&action=show&id_sekolah=<?= $id ?>&id_siswa=<?= $sw['id_siswa'] ?>"><?= e($sw['nama_siswa']) ?></a></td>
-                <td><?= e($sw['kelas']) ?></td>
-                <td>
-                    <a class="btn btn-secondary btn-sm" href="?page=siswa&action=edit&id_sekolah=<?= $id ?>&id_siswa=<?= $sw['id_siswa'] ?>">Edit</a>
-                    <form method="post" action="?page=siswa&action=siswa_destroy" style="display:inline" onsubmit="return confirm('Hapus siswa?')">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="id_sekolah" value="<?= $id ?>">
-                        <input type="hidden" name="id_siswa" value="<?= $sw['id_siswa'] ?>">
-                        <button class="btn btn-danger btn-sm">Hapus</button>
-                    </form>
-                </td>
-            </tr><?php endforeach ?></table><?php endif ?>
+        <?php else:
+            $kelasGroups = [];
+            foreach ($siswa as $sw) $kelasGroups[$sw['kelas']][] = $sw;
+            foreach ($kelasGroups as $kelas => $classRows): ?>
+                <div class="class-group school-detail-class">
+                    <div class="class-heading"><strong>Kelas <?= e($kelas) ?></strong><span><?= count($classRows) ?> siswa</span></div>
+                    <div class="student-list">
+                    <?php foreach ($classRows as $sw): ?><div class="student-row">
+                        <a href="?page=siswa&action=show&id_sekolah=<?= $id ?>&id_siswa=<?= $sw['id_siswa'] ?>"><strong><?= e($sw['nama_siswa']) ?></strong><small>ID <?= (int)$sw['id_siswa'] ?></small></a>
+                        <a class="btn btn-secondary btn-sm" href="?page=siswa&action=edit&id_sekolah=<?= $id ?>&id_siswa=<?= $sw['id_siswa'] ?>">Edit</a>
+                    </div><?php endforeach ?>
+                    </div>
+                </div>
+            <?php endforeach; endif ?>
     </div>
     <?php
 }
@@ -560,35 +597,43 @@ function render_siswa_index(PDO $pdo): void {
     $st = $pdo->prepare($sql); $st->execute($p);
     $rows = $st->fetchAll();
     $sekolah = $pdo->query("SELECT id_sekolah, nama_sekolah FROM sekolah ORDER BY nama_sekolah")->fetchAll();
+    $groups = [];
+    foreach ($rows as $r) {
+        $groups[$r['id_sekolah']]['nama'] = $r['nama_sekolah'];
+        $groups[$r['id_sekolah']]['rows'][$r['kelas']][] = $r;
+    }
     ?>
-    <div class="flex justify-between mb-2"><h1>Siswa (<?= count($rows) ?>)</h1>
+    <div class="flex justify-between mb-2"><h1>Daftar Siswa <span class="count-pill"><?= count($rows) ?></span></h1>
         <a href="?page=siswa&action=create" class="btn btn-primary">+ Tambah</a></div>
-    <form method="get" class="card mb-2 flex">
+    <form method="get" class="card mb-2 flex filter-bar">
         <input type="hidden" name="page" value="siswa">
-        <div class="form-group" style="flex:1;margin:0"><label>Cari</label><input name="q" value="<?= e($q) ?>"></div>
+        <div class="form-group" style="flex:1;margin:0"><label>Cari nama / kelas</label><input name="q" value="<?= e($q) ?>" placeholder="Contoh: Andi atau 7A"></div>
         <div class="form-group" style="flex:1;margin:0"><label>Sekolah</label>
-            <select name="id_sekolah"><option value="">Semua</option>
+            <select name="id_sekolah"><option value="">Semua sekolah</option>
             <?php foreach ($sekolah as $s): ?><option value="<?= $s['id_sekolah'] ?>" <?= $fs==$s['id_sekolah']?'selected':'' ?>><?= e($s['nama_sekolah']) ?></option><?php endforeach ?>
             </select></div>
-        <button class="btn btn-secondary" style="align-self:flex-end">Filter</button>
+        <button class="btn btn-secondary" style="align-self:flex-end">Terapkan Filter</button>
     </form>
-    <div class="card"><table>
-        <tr><th>Sekolah</th><th>ID</th><th>Nama</th><th>Kelas</th><th>Aksi</th></tr>
-        <?php foreach ($rows as $r): ?><tr>
-            <td><?= e($r['nama_sekolah']) ?></td><td><?= (int)$r['id_siswa'] ?></td>
-            <td><a href="?page=siswa&action=show&id_sekolah=<?= $r['id_sekolah'] ?>&id_siswa=<?= $r['id_siswa'] ?>"><?= e($r['nama_siswa']) ?></a></td>
-            <td><?= e($r['kelas']) ?></td>
-            <td>
-                <a class="btn btn-secondary btn-sm" href="?page=siswa&action=edit&id_sekolah=<?= $r['id_sekolah'] ?>&id_siswa=<?= $r['id_siswa'] ?>">Edit</a>
-                <form method="post" action="?page=siswa&action=siswa_destroy" style="display:inline" onsubmit="return confirm('Hapus siswa?')">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="id_sekolah" value="<?= $r['id_sekolah'] ?>">
-                    <input type="hidden" name="id_siswa" value="<?= $r['id_siswa'] ?>">
-                    <button class="btn btn-danger btn-sm">Hapus</button>
-                </form>
-            </td>
-        </tr><?php endforeach ?>
-    </table></div>
+    <?php if (!$groups): ?>
+        <div class="card empty-state"><h2>Siswa tidak ditemukan</h2><p class="text-muted">Ubah kata pencarian atau pilih sekolah lain.</p></div>
+    <?php else: foreach ($groups as $school): ?>
+        <section class="school-group card">
+            <div class="school-heading"><div><h2><?= e($school['nama']) ?></h2><span class="text-muted"><?= count(array_merge(...array_values($school['rows']))) ?> siswa</span></div></div>
+            <div class="class-grid">
+            <?php foreach ($school['rows'] as $kelas => $classRows): ?>
+                <div class="class-group">
+                    <div class="class-heading"><strong>Kelas <?= e($kelas) ?></strong><span><?= count($classRows) ?> siswa</span></div>
+                    <div class="student-list">
+                    <?php foreach ($classRows as $r): ?><div class="student-row">
+                        <a href="?page=siswa&action=show&id_sekolah=<?= $r['id_sekolah'] ?>&id_siswa=<?= $r['id_siswa'] ?>"><strong><?= e($r['nama_siswa']) ?></strong><small>ID <?= (int)$r['id_siswa'] ?></small></a>
+                        <span><a class="btn btn-secondary btn-sm" href="?page=siswa&action=edit&id_sekolah=<?= $r['id_sekolah'] ?>&id_siswa=<?= $r['id_siswa'] ?>">Edit</a></span>
+                    </div><?php endforeach ?>
+                    </div>
+                </div>
+            <?php endforeach ?>
+            </div>
+        </section>
+    <?php endforeach; endif ?>
     <?php
 }
 
@@ -691,7 +736,7 @@ function render_bahan_index(PDO $pdo): void {
     <div class="card"><table>
         <tr><th>Nama</th><th>Satuan</th><th>Stok</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><a href="?page=bahan&action=show&id=<?= $r['id_bahan'] ?>"><?= e($r['nama_bahan']) ?></a></td>
+            <td><strong><?= e($r['nama_bahan']) ?></strong></td>
             <td><?= e($r['satuan']) ?></td><td><?= e($r['stok']) ?></td>
             <td>
                 <a class="btn btn-secondary btn-sm" href="?page=bahan&action=edit&id=<?= $r['id_bahan'] ?>">Edit</a>
@@ -706,12 +751,18 @@ function render_bahan_index(PDO $pdo): void {
 }
 
 function render_bahan_form(PDO $pdo): void {
-    $editing = ($_GET['action'] ?? '') === 'edit';
+    $editing = in_array($_GET['action'] ?? '', ['edit','show'], true);
     $row = ['id_bahan'=>'','nama_bahan'=>'','satuan'=>'kg'];
     if ($editing) {
         $st = $pdo->prepare("SELECT * FROM bahan_baku WHERE id_bahan=?");
         $st->execute([(int)$_GET['id']]);
         $row = $st->fetch() ?: $row;
+    }
+    $riwayat = [];
+    if ($editing && !empty($row['id_bahan'])) {
+        $st = $pdo->prepare("SELECT * FROM stok_transaksi WHERE id_bahan=? ORDER BY tanggal DESC, id_transaksi DESC LIMIT 50");
+        $st->execute([(int)$row['id_bahan']]);
+        $riwayat = $st->fetchAll();
     }
     ?>
     <h1><?= $editing ? 'Edit' : 'Tambah' ?> Bahan</h1>
@@ -720,12 +771,42 @@ function render_bahan_form(PDO $pdo): void {
         <?php if ($editing): ?><input type="hidden" name="id_bahan" value="<?= $row['id_bahan'] ?>"><?php endif ?>
         <div class="form-group"><label>Nama</label><input name="nama_bahan" required maxlength="100" value="<?= e($row['nama_bahan']) ?>"></div>
         <div class="form-group"><label>Satuan</label>
-            <select name="satuan"><?php foreach (['kg','liter'] as $u): ?>
+            <select name="satuan"><?php foreach (['kg','liter','pcs'] as $u): ?>
                 <option <?= $row['satuan']===$u?'selected':'' ?>><?= $u ?></option>
             <?php endforeach ?></select></div>
         <button class="btn btn-primary">Simpan</button>
         <a href="?page=bahan" class="btn btn-secondary">Batal</a>
     </form>
+    <?php if ($editing && !empty($row['id_bahan'])): ?>
+    <div class="card">
+        <p class="text-muted">Stok saat ini: <strong><?= e($row['stok']) ?> <?= e($row['satuan']) ?></strong></p>
+        <h2>Catat Transaksi Stok</h2>
+        <form method="post" action="?page=bahan&action=bahan_stok" class="flex" style="flex-wrap:wrap;gap:8px">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id_bahan" value="<?= (int)$row['id_bahan'] ?>">
+            <select name="tipe" required style="flex:1">
+                <option value="masuk">Masuk (+)</option>
+                <option value="keluar">Keluar (-)</option>
+                <option value="koreksi">Koreksi (=)</option>
+            </select>
+            <input type="number" step="0.01" min="0.01" name="jumlah" required placeholder="Jumlah" style="flex:1">
+            <input type="date" name="tanggal" value="<?= date('Y-m-d') ?>" style="flex:1">
+            <input name="referensi" placeholder="Referensi" style="flex:1">
+            <input name="keterangan" placeholder="Keterangan" style="flex:2">
+            <button class="btn btn-primary">Simpan</button>
+        </form>
+    </div>
+    <div class="card">
+        <h2>Riwayat Transaksi (50 terbaru)</h2>
+        <?php if (!$riwayat): ?><p class="text-muted">Belum ada transaksi.</p>
+        <?php else: ?><table><tr><th>Tanggal</th><th>Tipe</th><th>Jumlah</th><th>Referensi</th><th>Keterangan</th></tr>
+            <?php foreach ($riwayat as $r): ?><tr>
+                <td><?= e($r['tanggal']) ?></td><td><?= e($r['tipe']) ?></td><td><?= e($r['jumlah']) ?></td>
+                <td><?= e($r['referensi'] ?: '-') ?></td><td><?= e($r['keterangan'] ?: '-') ?></td>
+            </tr><?php endforeach ?>
+        </table><?php endif ?>
+    </div>
+    <?php endif ?>
     <?php
 }
 
@@ -775,7 +856,7 @@ function render_menu_index(PDO $pdo): void {
         <a href="?page=menu&action=create" class="btn btn-primary">+ Tambah</a></div>
     <div class="card"><table><tr><th>Nama</th><th>Kalori</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><a href="?page=menu&action=show&id=<?= $r['id_menu'] ?>"><?= e($r['nama_menu']) ?></a></td>
+            <td><strong><?= e($r['nama_menu']) ?></strong></td>
             <td><?= e($r['kalori'] ?: '-') ?></td>
             <td>
                 <a class="btn btn-secondary btn-sm" href="?page=menu&action=edit&id=<?= $r['id_menu'] ?>">Edit</a>
@@ -790,12 +871,21 @@ function render_menu_index(PDO $pdo): void {
 }
 
 function render_menu_form(PDO $pdo): void {
-    $editing = ($_GET['action'] ?? '') === 'edit';
+    $editing = in_array($_GET['action'] ?? '', ['edit','show'], true);
     $row = ['id_menu'=>'','nama_menu'=>'','kalori'=>'','deskripsi'=>''];
     if ($editing) {
         $st = $pdo->prepare("SELECT * FROM paket_menu WHERE id_menu=?");
         $st->execute([(int)$_GET['id']]);
         $row = $st->fetch() ?: $row;
+    }
+    $resep = [];
+    $bahan = [];
+    if ($editing && !empty($row['id_menu'])) {
+        $id = (int)$row['id_menu'];
+        $st = $pdo->prepare("SELECT d.id_bahan, b.nama_bahan, d.jumlah_per_porsi, b.satuan FROM detail_menu_bahan d JOIN bahan_baku b ON b.id_bahan=d.id_bahan WHERE d.id_menu=? ORDER BY b.nama_bahan");
+        $st->execute([$id]);
+        $resep = $st->fetchAll();
+        $bahan = $pdo->query("SELECT id_bahan, nama_bahan FROM bahan_baku WHERE id_bahan NOT IN (SELECT id_bahan FROM detail_menu_bahan WHERE id_menu=" . $id . ") ORDER BY nama_bahan")->fetchAll();
     }
     ?>
     <h1><?= $editing ? 'Edit' : 'Tambah' ?> Menu</h1>
@@ -808,6 +898,36 @@ function render_menu_form(PDO $pdo): void {
         <button class="btn btn-primary">Simpan</button>
         <a href="?page=menu" class="btn btn-secondary">Batal</a>
     </form>
+    <?php if ($editing && !empty($row['id_menu'])):
+        $id = (int)$row['id_menu']; ?>
+    <div class="card">
+        <h2>Resep / Komposisi per Porsi</h2>
+        <?php if (!$resep): ?><p class="text-muted">Belum ada bahan.</p>
+        <?php else: ?><table><tr><th>Bahan</th><th>Jumlah per porsi</th><th>Satuan</th><th></th></tr>
+            <?php foreach ($resep as $r): ?><tr>
+                <td><?= e($r['nama_bahan']) ?></td><td><?= e($r['jumlah_per_porsi']) ?></td><td><?= e($r['satuan']) ?></td>
+                <td><form method="post" action="?page=menu&action=menu_resep_destroy" onsubmit="return confirm('Hapus bahan?')">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id_menu" value="<?= $id ?>">
+                    <input type="hidden" name="id_bahan" value="<?= $r['id_bahan'] ?>">
+                    <button class="btn btn-danger btn-sm">Hapus</button>
+                </form></td>
+            </tr><?php endforeach ?>
+        </table><?php endif ?>
+        <h3 class="mt-2">Tambah Bahan</h3>
+        <?php if (!$bahan): ?><p class="text-muted">Semua bahan sudah masuk resep.</p>
+        <?php else: ?><form method="post" action="?page=menu&action=menu_resep_store" class="flex">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id_menu" value="<?= $id ?>">
+            <select name="id_bahan" required style="flex:1">
+                <option value="">-- Pilih bahan --</option>
+                <?php foreach ($bahan as $b): ?><option value="<?= $b['id_bahan'] ?>"><?= e($b['nama_bahan']) ?></option><?php endforeach ?>
+            </select>
+            <input type="number" step="0.001" min="0.001" name="jumlah_per_porsi" required placeholder="Jumlah per porsi" style="flex:1">
+            <button class="btn btn-primary">Tambah</button>
+        </form><?php endif ?>
+    </div>
+    <?php endif ?>
     <?php
 }
 
@@ -896,7 +1016,9 @@ function render_dapur_form(PDO $pdo): void {
 }
 
 function render_pengiriman_index(PDO $pdo): void {
-    $tgl = $_GET['tanggal'] ?? '';
+    $tgl_input = $_GET['tanggal'] ?? '';
+    $tgl = date_filter_sql($tgl_input);
+    $tgl_display = date_filter_display($tgl_input);
     $fs  = (int)($_GET['id_sekolah'] ?? 0);
     $sql = "SELECT p.*, s.nama_sekolah, m.nama_menu, d.nama_dapur FROM pengiriman_harian p
             JOIN sekolah s ON s.id_sekolah=p.id_sekolah
@@ -909,58 +1031,80 @@ function render_pengiriman_index(PDO $pdo): void {
     $st = $pdo->prepare($sql); $st->execute($params);
     $rows = $st->fetchAll();
     $sekolah = $pdo->query("SELECT id_sekolah, nama_sekolah FROM sekolah ORDER BY nama_sekolah")->fetchAll();
+    $groups = [];
+    foreach ($rows as $r) {
+        $groups[$r['tanggal']][] = $r;
+    }
     ?>
-    <div class="flex justify-between mb-2"><h1>Pengiriman Harian</h1>
+    <div class="flex justify-between mb-2"><h1>Pengiriman Harian <span class="count-pill"><?= count($rows) ?></span></h1>
         <a href="?page=pengiriman&action=create" class="btn btn-primary">+ Catat Pengiriman</a></div>
-    <form method="get" class="card mb-2 flex">
+    <form method="get" class="card mb-2 flex filter-bar">
         <input type="hidden" name="page" value="pengiriman">
         <div class="form-group" style="flex:1;margin:0"><label>Tanggal</label>
-            <input type="date" name="tanggal" value="<?= e($tgl) ?>"></div>
+            <input type="text" name="tanggal" value="<?= e($tgl_display) ?>" placeholder="dd/mm/yyyy" inputmode="numeric" pattern="\d{2}/\d{2}/\d{4}" maxlength="10" aria-describedby="tanggal-help">
+            <small id="tanggal-help" class="text-muted">Format: dd/mm/yyyy</small></div>
         <div class="form-group" style="flex:1;margin:0"><label>Sekolah</label>
-            <select name="id_sekolah"><option value="">Semua</option>
+            <select name="id_sekolah"><option value="">Semua sekolah</option>
             <?php foreach ($sekolah as $s): ?><option value="<?= $s['id_sekolah'] ?>" <?= $fs==$s['id_sekolah']?'selected':'' ?>><?= e($s['nama_sekolah']) ?></option><?php endforeach ?>
             </select></div>
         <button class="btn btn-secondary" style="align-self:flex-end">Filter</button>
         <a class="btn btn-secondary" style="align-self:flex-end" href="?page=pengiriman">Reset</a>
     </form>
-    <div class="card">
-        <h2>Daftar Pengiriman</h2>
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Tanggal</th>
-                        <th>Tujuan</th>
-                        <th>Menu</th>
-                        <th>SPPG</th>
-                        <th>Porsi</th>
-                        <th>Status</th>
-                        <th class="text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($rows as $r): ?>
-                    <tr class="<?= $r['status'] === 'dibatalkan' ? 'bg-muted' : '' ?>">
-                        <td><strong><?= e($r['tanggal']) ?></strong></td>
-                        <td><?= e($r['nama_sekolah']) ?></td>
-                        <td><?= e($r['nama_menu']) ?></td>
-                        <td><?= e($r['nama_dapur']) ?></td>
-                        <td>
-                            <div class="badge badge-primary"><?= (int)$r['porsi_dikirim'] ?> Dikirim</div>
-                            <?php if ($r['porsi_diterima'] !== null): ?>
-                                <br><small class="text-muted"><?= (int)$r['porsi_diterima'] ?> Diterima</small>
-                            <?php endif ?>
-                        </td>
-                        <td><?= status_badge($r['status']) ?></td>
-                        <td class="text-right">
-                            <a class="btn btn-secondary btn-sm" href="?page=pengiriman&action=show&id=<?= $r['id_pengiriman'] ?>">Detail</a>
-                        </td>
-                    </tr>
-                    <?php endforeach ?>
-                </tbody>
-            </table>
+    <?php if (!$groups): ?>
+        <div class="card empty-state">
+            <h2>Belum ada data pengiriman</h2>
+            <p class="text-muted">Ubah filter tanggal/sekolah atau catat pengiriman baru.</p>
         </div>
-    </div>
+    <?php else: foreach ($groups as $tanggal => $items):
+        $totalDikirim = 0;
+        $totalDiterima = 0;
+        foreach ($items as $it) {
+            if ($it['status'] !== 'dibatalkan') {
+                $totalDikirim += (int)$it['porsi_dikirim'];
+                $totalDiterima += (int)($it['porsi_diterima'] ?? 0);
+            }
+        }
+        $tglLabel = date_filter_display($tanggal) ?: $tanggal;
+        ?>
+        <section class="card delivery-group">
+            <div class="delivery-group-head">
+                <div>
+                    <h2><?= e($tglLabel) ?><?php if ($tanggal === date('Y-m-d')): ?> <span class="badge badge-blue">Hari ini</span><?php endif ?></h2>
+                    <span class="text-muted"><?= count($items) ?> pengiriman</span>
+                </div>
+                <div class="delivery-summary">
+                    <span>Dikirim: <strong><?= number_format($totalDikirim) ?></strong> porsi</span>
+                    <span>Diterima: <strong><?= number_format($totalDiterima) ?></strong> porsi</span>
+                </div>
+            </div>
+            <div class="delivery-list">
+                <?php foreach ($items as $r): ?>
+                <div class="delivery-row <?= $r['status'] === 'dibatalkan' ? 'bg-muted' : '' ?>">
+                    <div class="delivery-main">
+                        <div class="delivery-title">
+                            <strong><?= e($r['nama_sekolah']) ?></strong>
+                            <?= status_badge($r['status']) ?>
+                        </div>
+                        <div class="delivery-meta">
+                            <span>Menu: <strong><?= e($r['nama_menu']) ?></strong></span>
+                            <span>&middot;</span>
+                            <span>SPPG: <?= e($r['nama_dapur']) ?></span>
+                        </div>
+                    </div>
+                    <div class="delivery-right">
+                        <div class="delivery-porsi">
+                            <strong><?= number_format((int)$r['porsi_dikirim']) ?> porsi</strong>
+                            <small class="text-muted">
+                                <?= $r['porsi_diterima'] !== null ? 'Diterima: ' . number_format((int)$r['porsi_diterima']) : 'Belum dikonfirmasi' ?>
+                            </small>
+                        </div>
+                        <a class="btn btn-secondary btn-sm" href="?page=pengiriman&action=show&id=<?= $r['id_pengiriman'] ?>">Detail</a>
+                    </div>
+                </div>
+                <?php endforeach ?>
+            </div>
+        </section>
+    <?php endforeach; endif ?>
     <?php
 }
 
@@ -1044,8 +1188,20 @@ function render_pengiriman_show(PDO $pdo): void {
 function render_stok_index(PDO $pdo): void {
     $rows = $pdo->query("SELECT * FROM bahan_baku ORDER BY nama_bahan")->fetchAll();
     ?>
-    <h1>Ringkasan Stok</h1>
-    <p class="text-muted">Untuk menambah/mengurangi stok, buka detail bahan.</p>
+    <div class="flex justify-between mb-2"><div><h1>Ringkasan Stok</h1>
+        <p class="text-muted">Catat bahan baru atau buka detail bahan untuk memperbarui stok.</p></div>
+        <a href="?page=stok&action=create" class="btn btn-primary" style="align-self:flex-start">+ Tambah Bahan</a></div>
+    <?php if (($_GET['action'] ?? '') === 'create'): ?>
+        <form method="post" class="card" action="?page=stok&action=bahan_store">
+            <?= csrf_field() ?>
+            <h2>Tambah Bahan Baru</h2>
+            <div class="form-group"><label for="stok-nama">Nama bahan</label><input id="stok-nama" name="nama_bahan" required maxlength="100" placeholder="Contoh: Beras"></div>
+            <div class="form-group"><label for="stok-satuan">Satuan</label><select id="stok-satuan" name="satuan" required><option value="kg">Kilogram (kg)</option><option value="liter">Liter</option><option value="pcs">Buah (pcs)</option></select></div>
+            <p class="text-muted">Bahan baru dimulai dengan stok 0. Catat transaksi masuk untuk menambahkan jumlah stok.</p>
+            <button class="btn btn-primary">Simpan Bahan</button>
+            <a class="btn btn-secondary" href="?page=stok">Batal</a>
+        </form>
+    <?php endif ?>
     <div class="card"><table>
         <tr><th>Bahan</th><th>Satuan</th><th>Stok Saat Ini</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
@@ -1162,11 +1318,13 @@ $nav = [
 :root{--bg:#FFF8E7;--card:#fff;--ink:#1B2838;--muted:#6b645c;--line:#e5dccb;--pri:#1B2838;--acc:#6B7B3A;--warn:#D4A574;--err:#E8735A}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
-.wrap{display:flex;min-height:100vh}
-nav{width:210px;background:var(--pri);color:#fff;padding:18px 12px;flex-shrink:0}
-nav .brand{font-weight:700;font-size:1.1rem;padding:6px 10px 16px;color:var(--warn)}
-nav a{display:block;color:#e5e7eb;text-decoration:none;padding:8px 10px;border-radius:6px;margin-bottom:2px;font-size:.95rem}
-nav a:hover,nav a.active{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+.wrap{min-height:100vh}
+nav{width:100%;background:var(--pri);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+nav .brand{font-weight:700;font-size:1.1rem;padding:6px 16px 6px 0;color:var(--warn);margin-right:12px}
+nav a{display:block;color:#e5e7eb;text-decoration:none;padding:8px 11px;border-radius:6px;font-size:.95rem;transition:background .18s ease,color .18s ease,transform .18s ease}
+nav a:hover{background:rgba(255,255,255,.12);color:#fff;transform:translateY(-1px)}
+nav a.active{background:var(--warn);color:var(--pri);font-weight:700}
+main{max-width:1100px;width:100%;margin:0 auto;padding:28px 24px 48px}
 main{flex:1;padding:24px;max-width:1100px;width:100%}
 h1{margin:0 0 12px;font-size:1.5rem}
 h2{margin:0 0 12px;font-size:1.15rem}
@@ -1203,7 +1361,42 @@ input[type=checkbox]{width:auto}
 .alert{padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:.92rem}
 .alert-success{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
 .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
-@media(max-width:768px){.wrap{flex-direction:column}nav{width:100%;display:flex;flex-wrap:wrap;gap:4px}nav .brand{width:100%;padding-bottom:6px}}
+.count-pill{display:inline-block;background:#e5e7eb;color:#374151;border-radius:999px;padding:2px 9px;font-size:.78rem;vertical-align:middle}
+.table-responsive{overflow-x:auto}
+.text-right{text-align:right}
+.bg-muted{background:#f8f7f4;color:#8b8175}
+.school-group{animation:rise-in .35s ease both}
+.school-heading{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+.school-heading h2{margin:0 0 2px}
+.class-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.class-group{border:1px solid var(--line);border-radius:7px;background:#fff}
+.class-heading{display:flex;justify-content:space-between;align-items:center;padding:9px 11px;background:#f6f2e9;border-bottom:1px solid var(--line);font-size:.9rem}
+.class-heading span{font-size:.78rem;color:var(--muted)}
+.student-list{padding:2px 10px}
+.student-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid #f0ece5}
+.student-row:last-child{border-bottom:0}
+.student-row a:first-child{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);min-width:0}
+.student-row a:first-child:hover strong{color:#2E6B8A}
+.student-row small{color:var(--muted);font-size:.75rem;margin-top:1px}
+.school-detail-class{margin-bottom:12px}
+.empty-state{text-align:center;padding:32px}
+.delivery-group{animation:rise-in .35s ease both}
+.delivery-group-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.delivery-group-head h2{margin:0 0 2px}
+.delivery-summary{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem;color:var(--muted)}
+.delivery-summary strong{color:var(--ink)}
+.delivery-list{display:flex;flex-direction:column}
+.delivery-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 6px;border-bottom:1px solid #f0ece5;transition:background .15s ease}
+.delivery-row:last-child{border-bottom:0}
+.delivery-row:hover{background:#faf7f0}
+.delivery-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+.delivery-meta{display:flex;gap:6px;flex-wrap:wrap;font-size:.86rem;color:var(--muted)}
+.delivery-right{display:flex;align-items:center;gap:14px;flex-shrink:0}
+.delivery-porsi{text-align:right;display:flex;flex-direction:column}
+.delivery-porsi small{font-size:.78rem}
+@keyframes rise-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(max-width:768px){nav{padding:12px 16px;gap:4px}nav .brand{width:100%;padding-bottom:6px;margin-right:0}nav a{font-size:.88rem;padding:7px 9px}main{padding:22px 16px 40px}.delivery-row{flex-direction:column;align-items:flex-start}.delivery-right{width:100%;justify-content:space-between}.delivery-porsi{text-align:left}}
 </style>
 </head>
 <body>
@@ -1220,8 +1413,7 @@ flash_out();
 switch ($page) {
     case 'dashboard':  render_dashboard($pdo); break;
     case 'sekolah':
-        if ($action === 'create' || $action === 'edit') render_sekolah_form($pdo);
-        elseif ($action === 'show') render_sekolah_show($pdo);
+        if ($action === 'create' || $action === 'edit' || $action === 'show') render_sekolah_form($pdo);
         else render_sekolah_index($pdo);
         break;
     case 'siswa':
@@ -1230,13 +1422,11 @@ switch ($page) {
         else render_siswa_index($pdo);
         break;
     case 'bahan':
-        if ($action === 'create' || $action === 'edit') render_bahan_form($pdo);
-        elseif ($action === 'show') render_bahan_show($pdo);
+        if ($action === 'create' || $action === 'edit' || $action === 'show') render_bahan_form($pdo);
         else render_bahan_index($pdo);
         break;
     case 'menu':
-        if ($action === 'create' || $action === 'edit') render_menu_form($pdo);
-        elseif ($action === 'show') render_menu_show($pdo);
+        if ($action === 'create' || $action === 'edit' || $action === 'show') render_menu_form($pdo);
         else render_menu_index($pdo);
         break;
     case 'dapur':
