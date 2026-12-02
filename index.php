@@ -388,7 +388,7 @@ function render_dashboard(PDO $pdo): void {
         </div>
     </div>
 
-    <div class="grid" style="grid-template-columns: 2fr 1fr; gap: 16px;">
+    <div class="grid dash-cols" style="gap: 16px;">
         <!-- Kolom Kiri: Aktivitas -->
         <div>
             <div class="card">
@@ -398,17 +398,20 @@ function render_dashboard(PDO $pdo): void {
                 </div>
                 <?php if (!$recent): ?><p class="text-muted">Belum ada pengiriman.</p>
                 <?php else: ?>
-                <table>
-                    <tr><th>Tanggal</th><th>Sekolah</th><th>Menu</th><th>Status</th></tr>
+                <div class="recent-grid">
                     <?php foreach ($recent as $p): ?>
-                    <tr>
-                        <td><?= e($p['tanggal']) ?></td>
-                        <td><strong><?= e($p['nama_sekolah']) ?></strong></td>
-                        <td><?= e($p['nama_menu']) ?></td>
-                        <td><?= status_badge($p['status']) ?></td>
-                    </tr>
+                    <div class="recent-item">
+                        <div class="recent-top">
+                            <strong><?= e($p['nama_sekolah']) ?></strong>
+                            <?= status_badge($p['status']) ?>
+                        </div>
+                        <div class="recent-meta">
+                            <span><?= e($p['tanggal']) ?></span>
+                            <span><?= e($p['nama_menu']) ?></span>
+                        </div>
+                    </div>
                     <?php endforeach ?>
-                </table>
+                </div>
                 <?php endif ?>
             </div>
 
@@ -479,12 +482,12 @@ function render_sekolah_index(PDO $pdo): void {
         </select>
     </form>
     <div class="card"><?php if (!$rows): ?><p class="text-muted">Belum ada sekolah.</p>
-    <?php else: ?><table>
+    <?php else: ?><table class="stack">
         <tr><th>Nama</th><th>Jenjang</th><th>Alamat</th><th>Siswa</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><strong><?= e($r['nama_sekolah']) ?></strong></td>
-            <td><?= e($r['jenjang']) ?></td><td><?= e($r['alamat']) ?></td><td><?= (int)$r['jml'] ?></td>
-            <td>
+            <td data-label="Nama"><strong><?= e($r['nama_sekolah']) ?></strong></td>
+            <td data-label="Jenjang"><?= e($r['jenjang']) ?></td><td data-label="Alamat"><?= e($r['alamat']) ?></td><td data-label="Siswa"><?= (int)$r['jml'] ?></td>
+            <td data-label="Aksi">
                 <a class="btn btn-secondary btn-sm" href="?page=sekolah&action=edit&id=<?= $r['id_sekolah'] ?>">Edit</a>
                 <form method="post" action="?page=sekolah&action=sekolah_destroy" style="display:inline" onsubmit="return confirm('Hapus sekolah?')">
                     <?= csrf_field() ?><input type="hidden" name="id_sekolah" value="<?= $r['id_sekolah'] ?>">
@@ -733,12 +736,12 @@ function render_bahan_index(PDO $pdo): void {
     ?>
     <div class="flex justify-between mb-2"><h1>Bahan Baku</h1>
         <a href="?page=bahan&action=create" class="btn btn-primary">+ Tambah</a></div>
-    <div class="card"><table>
+    <div class="card"><table class="stack">
         <tr><th>Nama</th><th>Satuan</th><th>Stok</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><strong><?= e($r['nama_bahan']) ?></strong></td>
-            <td><?= e($r['satuan']) ?></td><td><?= e($r['stok']) ?></td>
-            <td>
+            <td data-label="Nama"><strong><?= e($r['nama_bahan']) ?></strong></td>
+            <td data-label="Satuan"><?= e($r['satuan']) ?></td><td data-label="Stok"><?= e($r['stok']) ?></td>
+            <td data-label="Aksi">
                 <a class="btn btn-secondary btn-sm" href="?page=bahan&action=edit&id=<?= $r['id_bahan'] ?>">Edit</a>
                 <form method="post" action="?page=bahan&action=bahan_destroy" style="display:inline" onsubmit="return confirm('Hapus bahan?')">
                     <?= csrf_field() ?><input type="hidden" name="id_bahan" value="<?= $r['id_bahan'] ?>">
@@ -854,11 +857,11 @@ function render_menu_index(PDO $pdo): void {
     ?>
     <div class="flex justify-between mb-2"><h1>Paket Menu</h1>
         <a href="?page=menu&action=create" class="btn btn-primary">+ Tambah</a></div>
-    <div class="card"><table><tr><th>Nama</th><th>Kalori</th><th>Aksi</th></tr>
+    <div class="card"><table class="stack"><tr><th>Nama</th><th>Kalori</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><strong><?= e($r['nama_menu']) ?></strong></td>
-            <td><?= e($r['kalori'] ?: '-') ?></td>
-            <td>
+            <td data-label="Nama"><strong><?= e($r['nama_menu']) ?></strong></td>
+            <td data-label="Kalori"><?= e($r['kalori'] ?: '-') ?></td>
+            <td data-label="Aksi">
                 <a class="btn btn-secondary btn-sm" href="?page=menu&action=edit&id=<?= $r['id_menu'] ?>">Edit</a>
                 <form method="post" action="?page=menu&action=menu_destroy" style="display:inline" onsubmit="return confirm('Hapus menu?')">
                     <?= csrf_field() ?><input type="hidden" name="id_menu" value="<?= $r['id_menu'] ?>">
@@ -978,10 +981,10 @@ function render_dapur_index(PDO $pdo): void {
     ?>
     <div class="flex justify-between mb-2"><h1>SPPG / Dapur</h1>
         <a href="?page=dapur&action=create" class="btn btn-primary">+ Tambah</a></div>
-    <div class="card"><table><tr><th>Nama</th><th>Alamat</th><th>Kapasitas</th><th>Aksi</th></tr>
+    <div class="card"><table class="stack"><tr><th>Nama</th><th>Alamat</th><th>Kapasitas</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><?= e($r['nama_dapur']) ?></td><td><?= e($r['alamat']) ?></td><td><?= (int)$r['kapasitas_porsi'] ?> porsi</td>
-            <td>
+            <td data-label="Nama"><?= e($r['nama_dapur']) ?></td><td data-label="Alamat"><?= e($r['alamat']) ?></td><td data-label="Kapasitas"><?= (int)$r['kapasitas_porsi'] ?> porsi</td>
+            <td data-label="Aksi">
                 <a class="btn btn-secondary btn-sm" href="?page=dapur&action=edit&id=<?= $r['id_dapur'] ?>">Edit</a>
                 <form method="post" action="?page=dapur&action=dapur_destroy" style="display:inline" onsubmit="return confirm('Hapus SPPG?')">
                     <?= csrf_field() ?><input type="hidden" name="id_dapur" value="<?= $r['id_dapur'] ?>">
@@ -1202,11 +1205,11 @@ function render_stok_index(PDO $pdo): void {
             <a class="btn btn-secondary" href="?page=stok">Batal</a>
         </form>
     <?php endif ?>
-    <div class="card"><table>
+    <div class="card"><table class="stack">
         <tr><th>Bahan</th><th>Satuan</th><th>Stok Saat Ini</th><th>Aksi</th></tr>
         <?php foreach ($rows as $r): ?><tr>
-            <td><?= e($r['nama_bahan']) ?></td><td><?= e($r['satuan']) ?></td><td><?= e($r['stok']) ?></td>
-            <td><a class="btn btn-secondary btn-sm" href="?page=bahan&action=show&id=<?= $r['id_bahan'] ?>">Kelola</a></td>
+            <td data-label="Bahan"><?= e($r['nama_bahan']) ?></td><td data-label="Satuan"><?= e($r['satuan']) ?></td><td data-label="Stok"><?= e($r['stok']) ?></td>
+            <td data-label="Aksi"><a class="btn btn-secondary btn-sm" href="?page=bahan&action=show&id=<?= $r['id_bahan'] ?>">Kelola</a></td>
         </tr><?php endforeach ?>
     </table></div>
     <?php
@@ -1332,6 +1335,7 @@ h3{margin:12px 0 8px;font-size:1rem}
 a{color:#2E6B8A}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.dash-cols{grid-template-columns:2fr 1fr}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
 .stat-value{font-size:1.6rem;font-weight:700}
 .stat-label{font-size:.85rem;color:var(--muted)}
@@ -1396,6 +1400,48 @@ input[type=checkbox]{width:auto}
 .delivery-porsi small{font-size:.78rem}
 @keyframes rise-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.recent-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.recent-item{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+.recent-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.recent-top strong{font-size:.88rem;min-width:0}
+.recent-meta{display:flex;justify-content:space-between;gap:6px;margin-top:4px;font-size:.76rem;color:var(--muted)}
+
+/* --- TABLET --- */
+@media(max-width:900px){
+  h1{font-size:1.45rem}
+  .class-grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+}
+
+/* --- MOBILE --- */
+@media(max-width:640px){
+  main{padding:16px 12px 36px}
+  h1{font-size:1.25rem}
+  h2{font-size:1.05rem}
+  .card{padding:14px}
+  .flex{flex-wrap:wrap}
+  .filter-bar{flex-direction:column;align-items:stretch}
+  .filter-bar>*{width:100%;margin:0}
+  .class-grid{grid-template-columns:1fr}
+  .dash-cols{grid-template-columns:1fr}
+  .recent-grid{grid-template-columns:1fr}
+  .delivery-group-head{align-items:flex-start}
+  input,select,textarea{font-size:16px;padding:10px 12px}
+  .btn{padding:10px 15px}
+  .btn-sm{padding:8px 12px;font-size:.85rem}
+  .card>table:not(.stack){display:block;overflow-x:auto;white-space:nowrap}
+  table.stack{display:block;width:100%}
+  table.stack tr:first-child{display:none}
+  table.stack tr{display:block;border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin-bottom:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  table.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #f0ece5;text-align:right;border-left:0}
+  table.stack td:last-child{border-bottom:0}
+  table.stack td::before{content:attr(data-label);font-weight:700;color:var(--muted);font-size:.75rem;text-transform:uppercase;flex-shrink:0}
+  table.stack td[data-label="Aksi"]{justify-content:flex-end;gap:8px}
+  table.stack td[data-label="Aksi"]::before{display:none}
+  table.stack td[data-label="Aksi"] .btn{flex:1}
+  table.stack td[data-label="Aksi"] form{flex:1}
+  table.stack td[data-label="Aksi"] form .btn{width:100%}
+}
+
 @media(max-width:768px){nav{padding:12px 16px;gap:4px}nav .brand{width:100%;padding-bottom:6px;margin-right:0}nav a{font-size:.88rem;padding:7px 9px}main{padding:22px 16px 40px}.delivery-row{flex-direction:column;align-items:flex-start}.delivery-right{width:100%;justify-content:space-between}.delivery-porsi{text-align:left}}
 </style>
 </head>
