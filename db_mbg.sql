@@ -1,16 +1,11 @@
 -- phpMyAdmin SQL Dump
--- version 5.2.1
+-- version 5.2.3
 -- https://www.phpmyadmin.net/
 --
--- Host: 127.0.0.1
--- Waktu pembuatan: 30 Nov 2026 pada 09.37
--- Versi skema: v2 (2026-12-XX)
---   - Tambah kolom `status` di `pengiriman_harian`
---   - Tambah tabel `stok_transaksi` (ledger) + trigger sinkronisasi stok
---   - Ganti `v_siswa_sd/smp/sma` dengan `v_siswa_detail`
---   - Sumber tunggal skema; tidak ada folder `migrations/`
--- Versi server: 10.4.32-MariaDB
--- Versi PHP: 8.2.12
+-- Host: localhost:3306
+-- Generation Time: Dec 02, 2026 at 12:39 PM
+-- Server version: 8.4.3
+-- PHP Version: 8.5.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -29,131 +24,100 @@ SET time_zone = "+00:00";
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `alergi_siswa`
+-- Table structure for table `alergi_siswa`
 --
 
 CREATE TABLE `alergi_siswa` (
-  `id_sekolah` int(11) NOT NULL,
-  `id_siswa` int(11) NOT NULL,
-  `id_bahan` int(11) NOT NULL,
-  `keterangan` varchar(100) DEFAULT NULL
+  `id_sekolah` int NOT NULL,
+  `id_siswa` int NOT NULL,
+  `id_bahan` int NOT NULL,
+  `keterangan` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data untuk tabel `alergi_siswa`
+-- Dumping data for table `alergi_siswa`
 --
 
 INSERT INTO `alergi_siswa` (`id_sekolah`, `id_siswa`, `id_bahan`, `keterangan`) VALUES
-(1, 40, 2, 'Gatal-gatal'),
-(1, 80, 3, 'Ruam kulit'),
-(1, 120, 5, 'Sakit perut'),
-(2, 40, 3, 'Ruam kulit'),
-(2, 80, 5, 'Sakit perut'),
-(2, 120, 2, 'Gatal-gatal'),
-(2, 160, 3, 'Ruam kulit'),
-(2, 200, 5, 'Sakit perut'),
-(2, 240, 2, 'Gatal-gatal'),
-(2, 280, 3, 'Ruam kulit'),
-(2, 320, 5, 'Sakit perut'),
-(2, 360, 2, 'Gatal-gatal'),
-(2, 400, 3, 'Ruam kulit'),
-(2, 440, 5, 'Sakit perut'),
-(2, 480, 2, 'Gatal-gatal'),
-(3, 40, 5, 'Sakit perut'),
-(3, 80, 2, 'Gatal-gatal'),
-(3, 120, 3, 'Ruam kulit'),
-(3, 160, 5, 'Sakit perut'),
-(3, 200, 2, 'Gatal-gatal'),
-(3, 240, 3, 'Ruam kulit'),
-(3, 280, 5, 'Sakit perut'),
-(3, 320, 2, 'Gatal-gatal'),
-(3, 360, 3, 'Ruam kulit'),
-(3, 400, 5, 'Sakit perut'),
-(3, 440, 2, 'Gatal-gatal'),
-(3, 480, 3, 'Ruam kulit'),
-(3, 520, 5, 'Sakit perut'),
-(3, 560, 2, 'Gatal-gatal'),
-(3, 600, 3, 'Ruam kulit'),
-(3, 640, 5, 'Sakit perut'),
-(3, 680, 2, 'Gatal-gatal'),
-(3, 720, 3, 'Ruam kulit');
+(1, 4, 5, 'Sakit perut'),
+(1, 15, 11, 'Sakit perut'),
+(1, 82, 11, 'Sakit perut'),
+(2, 45, 2, 'Gatal-gatal'),
+(2, 53, 11, 'Sakit perut'),
+(2, 72, 11, 'Sakit perut'),
+(2, 115, 3, 'Ruam kulit'),
+(2, 126, 10, 'Ruam kulit'),
+(2, 141, 7, 'Bengkak ringan'),
+(2, 280, 5, 'Sakit perut'),
+(2, 303, 5, 'Sakit perut'),
+(2, 347, 3, 'Ruam kulit'),
+(2, 378, 3, 'Ruam kulit'),
+(2, 380, 11, 'Sakit perut'),
+(2, 457, 5, 'Sakit perut'),
+(3, 28, 2, 'Gatal-gatal'),
+(3, 31, 2, 'Gatal-gatal'),
+(3, 33, 7, 'Bengkak ringan'),
+(3, 96, 2, 'Gatal-gatal'),
+(3, 204, 5, 'Sakit perut'),
+(3, 224, 11, 'Sakit perut'),
+(3, 226, 5, 'Sakit perut'),
+(3, 239, 8, 'Gatal-gatal'),
+(3, 430, 5, 'Sakit perut'),
+(3, 433, 11, 'Sakit perut'),
+(3, 460, 2, 'Gatal-gatal'),
+(3, 518, 10, 'Ruam kulit'),
+(3, 559, 7, 'Bengkak ringan'),
+(3, 575, 8, 'Gatal-gatal'),
+(3, 604, 2, 'Gatal-gatal'),
+(3, 617, 7, 'Bengkak ringan'),
+(3, 666, 2, 'Gatal-gatal'),
+(3, 719, 8, 'Gatal-gatal');
 
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `bahan_baku`
+-- Table structure for table `bahan_baku`
 --
 
 CREATE TABLE `bahan_baku` (
-  `id_bahan` int(11) NOT NULL,
-  `nama_bahan` varchar(100) NOT NULL,
-  `satuan` varchar(10) NOT NULL,
-  `stok` decimal(10,2) DEFAULT 0.00 CHECK (`stok` >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `id_bahan` int NOT NULL,
+  `nama_bahan` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `satuan` varchar(10) COLLATE utf8mb4_general_ci NOT NULL,
+  `stok` decimal(10,2) DEFAULT '0.00'
+) ;
 
 --
--- Dumping data untuk tabel `bahan_baku`
+-- Dumping data for table `bahan_baku`
 --
 
 INSERT INTO `bahan_baku` (`id_bahan`, `nama_bahan`, `satuan`, `stok`) VALUES
-(1, 'Beras', 'kg', 500.00),
-(2, 'Ayam', 'kg', 200.00),
+(1, 'Beras', 'kg', 487.50),
+(2, 'Ayam', 'kg', 192.00),
 (3, 'Telur', 'kg', 150.00),
-(4, 'Bayam', 'kg', 100.00),
-(5, 'Susu', 'liter', 300.00),
-(6, 'Minyak Goreng', 'liter', 80.00),
+(4, 'Bayam', 'kg', 10.00),
+(5, 'Susu', 'liter', 294.00),
+(6, 'Minyak Goreng', 'liter', 12.00),
 (7, 'Tempe', 'kg', 120.00),
 (8, 'Tahu', 'kg', 100.00),
-(9, 'Wortel', 'kg', 90.00),
+(9, 'Wortel', 'kg', 95.00),
 (10, 'Pisang', 'kg', 150.00),
 (11, 'Jeruk', 'kg', 130.00);
 
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `stok_transaksi` (BARU di v2: ledger stok)
---
-
-CREATE TABLE `stok_transaksi` (
-  `id_transaksi` int(11) NOT NULL AUTO_INCREMENT,
-  `id_bahan` int(11) NOT NULL,
-  `tanggal` date NOT NULL,
-  `tipe` ENUM('masuk','keluar','koreksi') NOT NULL,
-  `jumlah` decimal(10,2) NOT NULL CHECK (`jumlah` > 0),
-  `referensi` varchar(100) DEFAULT NULL,
-  `keterangan` varchar(255) DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id_transaksi`),
-  KEY `id_bahan` (`id_bahan`),
-  KEY `idx_tanggal_tipe` (`tanggal`,`tipe`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Saldo awal stok sebagai transaksi `masuk` bertipe `opening_balance`.
--- PENTING: di-insert SEBELUM trigger dibuat (lihat langkah 6)
--- agar `bahan_baku.stok` tidak dobel.
---
-
-INSERT INTO `stok_transaksi` (`id_bahan`, `tanggal`, `tipe`, `jumlah`, `referensi`, `keterangan`)
-SELECT `id_bahan`, '2026-11-30', 'masuk', `stok`, 'opening_balance', 'Saldo awal migrasi ledger'
-FROM `bahan_baku`
-WHERE `stok` > 0;
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `dapur_umum`
+-- Table structure for table `dapur_umum`
 --
 
 CREATE TABLE `dapur_umum` (
-  `id_dapur` int(11) NOT NULL,
-  `nama_dapur` varchar(100) NOT NULL,
-  `alamat` varchar(255) NOT NULL,
-  `kapasitas_porsi` int(11) NOT NULL CHECK (`kapasitas_porsi` > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `id_dapur` int NOT NULL,
+  `nama_dapur` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `alamat` varchar(255) COLLATE utf8mb4_general_ci NOT NULL,
+  `kapasitas_porsi` int NOT NULL
+) ;
 
 --
--- Dumping data untuk tabel `dapur_umum`
+-- Dumping data for table `dapur_umum`
 --
 
 INSERT INTO `dapur_umum` (`id_dapur`, `nama_dapur`, `alamat`, `kapasitas_porsi`) VALUES
@@ -163,17 +127,17 @@ INSERT INTO `dapur_umum` (`id_dapur`, `nama_dapur`, `alamat`, `kapasitas_porsi`)
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `detail_menu_bahan`
+-- Table structure for table `detail_menu_bahan`
 --
 
 CREATE TABLE `detail_menu_bahan` (
-  `id_menu` int(11) NOT NULL,
-  `id_bahan` int(11) NOT NULL,
-  `jumlah_per_porsi` decimal(8,3) NOT NULL CHECK (`jumlah_per_porsi` > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `id_menu` int NOT NULL,
+  `id_bahan` int NOT NULL,
+  `jumlah_per_porsi` decimal(8,3) NOT NULL
+) ;
 
 --
--- Dumping data untuk tabel `detail_menu_bahan`
+-- Dumping data for table `detail_menu_bahan`
 --
 
 INSERT INTO `detail_menu_bahan` (`id_menu`, `id_bahan`, `jumlah_per_porsi`) VALUES
@@ -209,18 +173,18 @@ INSERT INTO `detail_menu_bahan` (`id_menu`, `id_bahan`, `jumlah_per_porsi`) VALU
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `paket_menu`
+-- Table structure for table `paket_menu`
 --
 
 CREATE TABLE `paket_menu` (
-  `id_menu` int(11) NOT NULL,
-  `nama_menu` varchar(100) NOT NULL,
-  `kalori` int(11) DEFAULT NULL CHECK (`kalori` > 0),
-  `deskripsi` text DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `id_menu` int NOT NULL,
+  `nama_menu` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `kalori` int DEFAULT NULL,
+  `deskripsi` text COLLATE utf8mb4_general_ci
+) ;
 
 --
--- Dumping data untuk tabel `paket_menu`
+-- Dumping data for table `paket_menu`
 --
 
 INSERT INTO `paket_menu` (`id_menu`, `nama_menu`, `kalori`, `deskripsi`) VALUES
@@ -233,22 +197,22 @@ INSERT INTO `paket_menu` (`id_menu`, `nama_menu`, `kalori`, `deskripsi`) VALUES
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `pengiriman_harian`
+-- Table structure for table `pengiriman_harian`
 --
 
 CREATE TABLE `pengiriman_harian` (
-  `id_pengiriman` int(11) NOT NULL,
+  `id_pengiriman` int NOT NULL,
   `tanggal` date NOT NULL,
-  `id_dapur` int(11) NOT NULL,
-  `id_sekolah` int(11) NOT NULL,
-  `id_menu` int(11) NOT NULL,
-  `porsi_dikirim` int(11) NOT NULL CHECK (`porsi_dikirim` >= 0),
-  `porsi_diterima` int(11) DEFAULT NULL CHECK (`porsi_diterima` >= 0),
-  `status` ENUM('direncanakan','dikirim','diterima','diterima_sebagian','dibatalkan') NOT NULL DEFAULT 'direncanakan'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `id_dapur` int NOT NULL,
+  `id_sekolah` int NOT NULL,
+  `id_menu` int NOT NULL,
+  `porsi_dikirim` int NOT NULL,
+  `porsi_diterima` int DEFAULT NULL,
+  `status` enum('direncanakan','dikirim','diterima','diterima_sebagian','dibatalkan') COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'direncanakan'
+) ;
 
 --
--- Dumping data untuk tabel `pengiriman_harian`
+-- Dumping data for table `pengiriman_harian`
 --
 
 INSERT INTO `pengiriman_harian` (`id_pengiriman`, `tanggal`, `id_dapur`, `id_sekolah`, `id_menu`, `porsi_dikirim`, `porsi_diterima`, `status`) VALUES
@@ -265,23 +229,27 @@ INSERT INTO `pengiriman_harian` (`id_pengiriman`, `tanggal`, `id_dapur`, `id_sek
 (11, '2026-11-27', 2, 3, 5, 720, 720, 'diterima'),
 (12, '2026-11-26', 1, 1, 4, 120, 119, 'diterima_sebagian'),
 (13, '2026-11-26', 2, 2, 5, 480, 480, 'diterima'),
-(14, '2026-11-26', 2, 3, 3, 720, 718, 'diterima_sebagian');
+(14, '2026-11-26', 2, 3, 3, 720, 718, 'diterima_sebagian'),
+(15, '2026-12-02', 1, 1, 1, 120, 120, 'diterima'),
+(16, '2026-12-02', 2, 2, 2, 480, NULL, 'dikirim'),
+(17, '2026-12-01', 2, 1, 3, 120, NULL, 'direncanakan'),
+(18, '2026-12-02', 1, 3, 4, 720, NULL, 'dibatalkan');
 
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `sekolah`
+-- Table structure for table `sekolah`
 --
 
 CREATE TABLE `sekolah` (
-  `id_sekolah` int(11) NOT NULL,
-  `nama_sekolah` varchar(100) NOT NULL,
-  `alamat` varchar(255) NOT NULL,
-  `jenjang` varchar(10) NOT NULL
+  `id_sekolah` int NOT NULL,
+  `nama_sekolah` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `alamat` varchar(255) COLLATE utf8mb4_general_ci NOT NULL,
+  `jenjang` varchar(10) COLLATE utf8mb4_general_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data untuk tabel `sekolah`
+-- Dumping data for table `sekolah`
 --
 
 INSERT INTO `sekolah` (`id_sekolah`, `nama_sekolah`, `alamat`, `jenjang`) VALUES
@@ -292,18 +260,18 @@ INSERT INTO `sekolah` (`id_sekolah`, `nama_sekolah`, `alamat`, `jenjang`) VALUES
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `siswa`
+-- Table structure for table `siswa`
 --
 
 CREATE TABLE `siswa` (
-  `id_sekolah` int(11) NOT NULL,
-  `id_siswa` int(11) NOT NULL,
-  `nama_siswa` varchar(100) NOT NULL,
-  `kelas` varchar(10) NOT NULL
+  `id_sekolah` int NOT NULL,
+  `id_siswa` int NOT NULL,
+  `nama_siswa` varchar(100) COLLATE utf8mb4_general_ci NOT NULL,
+  `kelas` varchar(10) COLLATE utf8mb4_general_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data untuk tabel `siswa`
+-- Dumping data for table `siswa`
 --
 
 INSERT INTO `siswa` (`id_sekolah`, `id_siswa`, `nama_siswa`, `kelas`) VALUES
@@ -1631,66 +1599,123 @@ INSERT INTO `siswa` (`id_sekolah`, `id_siswa`, `nama_siswa`, `kelas`) VALUES
 -- --------------------------------------------------------
 
 --
--- View `v_siswa_detail` (BARU, menggantikan v_siswa_sd/smp/sma)
--- Menyertakan `id_sekolah` agar bisa join balik ke tabel siswa.
--- Tidak memakai row_number(), jadi ID stabil.
+-- Table structure for table `stok_transaksi`
 --
 
-DROP VIEW IF EXISTS `v_siswa_sd`;
-DROP VIEW IF EXISTS `v_siswa_smp`;
-DROP VIEW IF EXISTS `v_siswa_sma`;
-DROP VIEW IF EXISTS `v_siswa_detail`;
+CREATE TABLE `stok_transaksi` (
+  `id_transaksi` int NOT NULL,
+  `id_bahan` int NOT NULL,
+  `tanggal` date NOT NULL,
+  `tipe` enum('masuk','keluar','koreksi') COLLATE utf8mb4_general_ci NOT NULL,
+  `jumlah` decimal(10,2) NOT NULL,
+  `referensi` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `keterangan` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ;
 
-CREATE VIEW `v_siswa_detail` AS
-SELECT
-  sw.`id_sekolah`   AS `id_sekolah`,
-  sw.`id_siswa`     AS `id_siswa`,
-  sw.`nama_siswa`   AS `nama_siswa`,
-  sw.`kelas`        AS `kelas`,
-  sk.`nama_sekolah` AS `nama_sekolah`,
-  sk.`jenjang`      AS `jenjang`
-FROM `siswa` sw
-JOIN `sekolah` sk ON sk.`id_sekolah` = sw.`id_sekolah`;
+--
+-- Dumping data for table `stok_transaksi`
+--
+
+INSERT INTO `stok_transaksi` (`id_transaksi`, `id_bahan`, `tanggal`, `tipe`, `jumlah`, `referensi`, `keterangan`, `created_at`) VALUES
+(1, 1, '2026-11-30', 'masuk', 500.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(2, 2, '2026-11-30', 'masuk', 200.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(3, 3, '2026-11-30', 'masuk', 150.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(4, 4, '2026-11-30', 'masuk', 100.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(5, 5, '2026-11-30', 'masuk', 300.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(6, 6, '2026-11-30', 'masuk', 80.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(7, 7, '2026-11-30', 'masuk', 120.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(8, 8, '2026-11-30', 'masuk', 100.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(9, 9, '2026-11-30', 'masuk', 90.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(10, 10, '2026-11-30', 'masuk', 150.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(11, 11, '2026-11-30', 'masuk', 130.00, 'opening_balance', 'Saldo awal migrasi ledger', '2026-12-01 12:23:55'),
+(12, 1, '2026-12-02', 'keluar', 12.50, 'demo-kebutuhan-mingguan', 'Pemakaian produksi menu', '2026-12-02 12:23:08'),
+(13, 2, '2026-12-02', 'keluar', 8.00, 'demo-kebutuhan-mingguan', 'Pemakaian produksi menu', '2026-12-02 12:23:08'),
+(14, 5, '2026-12-02', 'keluar', 6.00, 'demo-kebutuhan-mingguan', 'Pemakaian produksi menu', '2026-12-02 12:23:08'),
+(15, 9, '2026-12-02', 'koreksi', 95.00, 'demo-koreksi-stok', 'Koreksi hasil stok opname', '2026-12-02 12:23:08'),
+(16, 4, '2026-12-02', 'keluar', 90.00, 'demo-stok-rendah', 'Pemakaian sayur bayam harian', '2026-12-02 12:23:55'),
+(17, 6, '2026-12-02', 'keluar', 68.00, 'demo-stok-rendah', 'Pemakaian minyak goreng mingguan', '2026-12-02 12:23:55');
+
+--
+-- Triggers `stok_transaksi`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_stok_transaksi_after_delete` AFTER DELETE ON `stok_transaksi` FOR EACH ROW BEGIN
+  IF OLD.`tipe` = 'masuk' THEN
+    UPDATE `bahan_baku` SET `stok` = `stok` - OLD.`jumlah` WHERE `id_bahan` = OLD.`id_bahan`;
+  ELSEIF OLD.`tipe` = 'keluar' THEN
+    UPDATE `bahan_baku` SET `stok` = `stok` + OLD.`jumlah` WHERE `id_bahan` = OLD.`id_bahan`;
+  END IF;
+END
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE TRIGGER `trg_stok_transaksi_after_insert` AFTER INSERT ON `stok_transaksi` FOR EACH ROW BEGIN
+  IF NEW.`tipe` = 'masuk' THEN
+    UPDATE `bahan_baku` SET `stok` = `stok` + NEW.`jumlah` WHERE `id_bahan` = NEW.`id_bahan`;
+  ELSEIF NEW.`tipe` = 'keluar' THEN
+    UPDATE `bahan_baku` SET `stok` = `stok` - NEW.`jumlah` WHERE `id_bahan` = NEW.`id_bahan`;
+  ELSEIF NEW.`tipe` = 'koreksi' THEN
+    UPDATE `bahan_baku` SET `stok` = NEW.`jumlah` WHERE `id_bahan` = NEW.`id_bahan`;
+  END IF;
+END
+$$
+DELIMITER ;
+
+-- --------------------------------------------------------
+
+--
+-- Stand-in structure for view `v_siswa_detail`
+-- (See below for the actual view)
+--
+CREATE TABLE `v_siswa_detail` (
+`id_sekolah` int
+,`id_siswa` int
+,`nama_siswa` varchar(100)
+,`kelas` varchar(10)
+,`nama_sekolah` varchar(100)
+,`jenjang` varchar(10)
+);
 
 --
 -- Indexes for dumped tables
 --
 
 --
--- Indeks untuk tabel `alergi_siswa`
+-- Indexes for table `alergi_siswa`
 --
 ALTER TABLE `alergi_siswa`
   ADD PRIMARY KEY (`id_sekolah`,`id_siswa`,`id_bahan`),
   ADD KEY `id_bahan` (`id_bahan`);
 
 --
--- Indeks untuk tabel `bahan_baku`
+-- Indexes for table `bahan_baku`
 --
 ALTER TABLE `bahan_baku`
   ADD PRIMARY KEY (`id_bahan`),
   ADD UNIQUE KEY `nama_bahan` (`nama_bahan`);
 
 --
--- Indeks untuk tabel `dapur_umum`
+-- Indexes for table `dapur_umum`
 --
 ALTER TABLE `dapur_umum`
   ADD PRIMARY KEY (`id_dapur`);
 
 --
--- Indeks untuk tabel `detail_menu_bahan`
+-- Indexes for table `detail_menu_bahan`
 --
 ALTER TABLE `detail_menu_bahan`
   ADD PRIMARY KEY (`id_menu`,`id_bahan`),
   ADD KEY `id_bahan` (`id_bahan`);
 
 --
--- Indeks untuk tabel `paket_menu`
+-- Indexes for table `paket_menu`
 --
 ALTER TABLE `paket_menu`
   ADD PRIMARY KEY (`id_menu`);
 
 --
--- Indeks untuk tabel `pengiriman_harian`
+-- Indexes for table `pengiriman_harian`
 --
 ALTER TABLE `pengiriman_harian`
   ADD PRIMARY KEY (`id_pengiriman`),
@@ -1699,83 +1724,94 @@ ALTER TABLE `pengiriman_harian`
   ADD KEY `id_menu` (`id_menu`);
 
 --
--- Indeks untuk tabel `sekolah`
+-- Indexes for table `sekolah`
 --
 ALTER TABLE `sekolah`
   ADD PRIMARY KEY (`id_sekolah`);
 
 --
--- Indeks untuk tabel `siswa`
+-- Indexes for table `siswa`
 --
 ALTER TABLE `siswa`
   ADD PRIMARY KEY (`id_sekolah`,`id_siswa`);
 
 --
--- AUTO_INCREMENT untuk tabel yang dibuang
---
-
---
--- AUTO_INCREMENT untuk tabel `bahan_baku`
---
-ALTER TABLE `bahan_baku`
-  MODIFY `id_bahan` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
-
---
--- AUTO_INCREMENT untuk tabel `stok_transaksi`
+-- Indexes for table `stok_transaksi`
 --
 ALTER TABLE `stok_transaksi`
-  MODIFY `id_transaksi` int(11) NOT NULL AUTO_INCREMENT;
+  ADD PRIMARY KEY (`id_transaksi`),
+  ADD KEY `id_bahan` (`id_bahan`),
+  ADD KEY `idx_tanggal_tipe` (`tanggal`,`tipe`);
 
 --
--- AUTO_INCREMENT untuk tabel `dapur_umum`
+-- AUTO_INCREMENT for dumped tables
+--
+
+--
+-- AUTO_INCREMENT for table `bahan_baku`
+--
+ALTER TABLE `bahan_baku`
+  MODIFY `id_bahan` int NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `dapur_umum`
 --
 ALTER TABLE `dapur_umum`
-  MODIFY `id_dapur` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id_dapur` int NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `paket_menu`
+-- AUTO_INCREMENT for table `paket_menu`
 --
 ALTER TABLE `paket_menu`
-  MODIFY `id_menu` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id_menu` int NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `pengiriman_harian`
+-- AUTO_INCREMENT for table `pengiriman_harian`
 --
 ALTER TABLE `pengiriman_harian`
-  MODIFY `id_pengiriman` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+  MODIFY `id_pengiriman` int NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT untuk tabel `sekolah`
+-- AUTO_INCREMENT for table `sekolah`
 --
 ALTER TABLE `sekolah`
-  MODIFY `id_sekolah` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id_sekolah` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
--- Ketidakleluasaan untuk tabel pelimpahan (Dumped Tables)
+-- AUTO_INCREMENT for table `stok_transaksi`
+--
+ALTER TABLE `stok_transaksi`
+  MODIFY `id_transaksi` int NOT NULL AUTO_INCREMENT;
+
+-- --------------------------------------------------------
+
+--
+-- Structure for view `v_siswa_detail`
+--
+DROP TABLE IF EXISTS `v_siswa_detail`;
+
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_siswa_detail`  AS SELECT `sw`.`id_sekolah` AS `id_sekolah`, `sw`.`id_siswa` AS `id_siswa`, `sw`.`nama_siswa` AS `nama_siswa`, `sw`.`kelas` AS `kelas`, `sk`.`nama_sekolah` AS `nama_sekolah`, `sk`.`jenjang` AS `jenjang` FROM (`siswa` `sw` join `sekolah` `sk` on((`sk`.`id_sekolah` = `sw`.`id_sekolah`))) ;
+
+--
+-- Constraints for dumped tables
 --
 
 --
--- Ketidakleluasaan untuk tabel `alergi_siswa`
+-- Constraints for table `alergi_siswa`
 --
 ALTER TABLE `alergi_siswa`
   ADD CONSTRAINT `alergi_siswa_ibfk_1` FOREIGN KEY (`id_sekolah`,`id_siswa`) REFERENCES `siswa` (`id_sekolah`, `id_siswa`),
   ADD CONSTRAINT `alergi_siswa_ibfk_2` FOREIGN KEY (`id_bahan`) REFERENCES `bahan_baku` (`id_bahan`);
 
 --
--- Ketidakleluasaan untuk tabel `stok_transaksi`
---
-ALTER TABLE `stok_transaksi`
-  ADD CONSTRAINT `stok_transaksi_ibfk_1` FOREIGN KEY (`id_bahan`) REFERENCES `bahan_baku` (`id_bahan`);
-
---
--- Ketidakleluasaan untuk tabel `detail_menu_bahan`
+-- Constraints for table `detail_menu_bahan`
 --
 ALTER TABLE `detail_menu_bahan`
   ADD CONSTRAINT `detail_menu_bahan_ibfk_1` FOREIGN KEY (`id_menu`) REFERENCES `paket_menu` (`id_menu`),
   ADD CONSTRAINT `detail_menu_bahan_ibfk_2` FOREIGN KEY (`id_bahan`) REFERENCES `bahan_baku` (`id_bahan`);
 
 --
--- Ketidakleluasaan untuk tabel `pengiriman_harian`
+-- Constraints for table `pengiriman_harian`
 --
 ALTER TABLE `pengiriman_harian`
   ADD CONSTRAINT `pengiriman_harian_ibfk_1` FOREIGN KEY (`id_dapur`) REFERENCES `dapur_umum` (`id_dapur`),
@@ -1783,46 +1819,16 @@ ALTER TABLE `pengiriman_harian`
   ADD CONSTRAINT `pengiriman_harian_ibfk_3` FOREIGN KEY (`id_menu`) REFERENCES `paket_menu` (`id_menu`);
 
 --
--- Ketidakleluasaan untuk tabel `siswa`
+-- Constraints for table `siswa`
 --
 ALTER TABLE `siswa`
   ADD CONSTRAINT `siswa_ibfk_1` FOREIGN KEY (`id_sekolah`) REFERENCES `sekolah` (`id_sekolah`);
 
--- --------------------------------------------------------
-
 --
--- Trigger sinkronisasi stok (BARU di v2)
--- Dibuat SETELAH opening_balance di-insert agar stok tidak dobel.
+-- Constraints for table `stok_transaksi`
 --
-
-DELIMITER $$
-
-CREATE TRIGGER `trg_stok_transaksi_after_insert`
-AFTER INSERT ON `stok_transaksi`
-FOR EACH ROW
-BEGIN
-  IF NEW.`tipe` = 'masuk' THEN
-    UPDATE `bahan_baku` SET `stok` = `stok` + NEW.`jumlah` WHERE `id_bahan` = NEW.`id_bahan`;
-  ELSEIF NEW.`tipe` = 'keluar' THEN
-    UPDATE `bahan_baku` SET `stok` = `stok` - NEW.`jumlah` WHERE `id_bahan` = NEW.`id_bahan`;
-  ELSEIF NEW.`tipe` = 'koreksi' THEN
-    UPDATE `bahan_baku` SET `stok` = NEW.`jumlah` WHERE `id_bahan` = NEW.`id_bahan`;
-  END IF;
-END$$
-
-CREATE TRIGGER `trg_stok_transaksi_after_delete`
-AFTER DELETE ON `stok_transaksi`
-FOR EACH ROW
-BEGIN
-  IF OLD.`tipe` = 'masuk' THEN
-    UPDATE `bahan_baku` SET `stok` = `stok` - OLD.`jumlah` WHERE `id_bahan` = OLD.`id_bahan`;
-  ELSEIF OLD.`tipe` = 'keluar' THEN
-    UPDATE `bahan_baku` SET `stok` = `stok` + OLD.`jumlah` WHERE `id_bahan` = OLD.`id_bahan`;
-  END IF;
-END$$
-
-DELIMITER ;
-
+ALTER TABLE `stok_transaksi`
+  ADD CONSTRAINT `stok_transaksi_ibfk_1` FOREIGN KEY (`id_bahan`) REFERENCES `bahan_baku` (`id_bahan`);
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

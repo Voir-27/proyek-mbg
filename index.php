@@ -104,6 +104,34 @@ if (($_GET['export'] ?? '') === 'csv' && $page === 'laporan') {
             WHERE p.tanggal BETWEEN ? AND ? ORDER BY p.tanggal, s.nama_sekolah");
         $st->execute([$tgl_a, $tgl_z]);
         while ($r = $st->fetch()) $csv(array_values($r));
+    } elseif ($jenis === 'alergi') {
+        $csv(['Nama Siswa','Sekolah','Kelas','Bahan Alergi','Keterangan']);
+        $st = $pdo->query("SELECT s.nama_siswa, sk.nama_sekolah, s.kelas, b.nama_bahan, a.keterangan
+            FROM alergi_siswa a
+            INNER JOIN siswa s ON s.id_sekolah = a.id_sekolah AND s.id_siswa = a.id_siswa
+            INNER JOIN sekolah sk ON sk.id_sekolah = a.id_sekolah
+            INNER JOIN bahan_baku b ON b.id_bahan = a.id_bahan
+            ORDER BY sk.nama_sekolah, s.kelas, s.nama_siswa, b.nama_bahan");
+        while ($r = $st->fetch()) $csv(array_values($r));
+    } elseif ($jenis === 'kebutuhan') {
+        $csv(['Bahan','Satuan','Total Kebutuhan']);
+        $st = $pdo->prepare("SELECT b.nama_bahan, b.satuan, SUM(dmb.jumlah_per_porsi * p.porsi_dikirim) AS total
+            FROM pengiriman_harian p
+            INNER JOIN detail_menu_bahan dmb ON dmb.id_menu = p.id_menu
+            INNER JOIN bahan_baku b ON b.id_bahan = dmb.id_bahan
+            WHERE p.tanggal BETWEEN ? AND ? AND p.status <> 'dibatalkan'
+            GROUP BY b.id_bahan, b.nama_bahan, b.satuan ORDER BY b.nama_bahan");
+        $st->execute([$tgl_a, $tgl_z]);
+        while ($r = $st->fetch()) $csv(array_values($r));
+    } elseif ($jenis === 'belum') {
+        $hari = $_GET['tanggal'] ?? date('Y-m-d');
+        $csv(['Sekolah','Jenjang']);
+        $st = $pdo->prepare("SELECT s.nama_sekolah, s.jenjang
+            FROM sekolah s
+            LEFT JOIN pengiriman_harian p ON p.id_sekolah = s.id_sekolah AND p.tanggal = ? AND p.status <> 'dibatalkan'
+            WHERE p.id_pengiriman IS NULL ORDER BY s.nama_sekolah");
+        $st->execute([$hari]);
+        while ($r = $st->fetch()) $csv(array_values($r));
     } elseif ($jenis === 'pemakaian') {
         $csv(['Tanggal','Bahan','Satuan','Total Keluar','Referensi']);
         $st = $pdo->prepare("SELECT t.tanggal, b.nama_bahan, b.satuan, SUM(t.jumlah) AS total,
@@ -596,7 +624,7 @@ function render_siswa_index(PDO $pdo): void {
     $p = [];
     if ($fs) { $sql .= " AND id_sekolah=?"; $p[] = $fs; }
     if ($q)  { $sql .= " AND (nama_siswa LIKE ? OR kelas LIKE ?)"; $p[] = "%$q%"; $p[] = "%$q%"; }
-    $sql .= " ORDER BY nama_sekolah, kelas, nama_siswa LIMIT 500";
+    $sql .= " ORDER BY nama_sekolah, kelas, nama_siswa";
     $st = $pdo->prepare($sql); $st->execute($p);
     $rows = $st->fetchAll();
     $sekolah = $pdo->query("SELECT id_sekolah, nama_sekolah FROM sekolah ORDER BY nama_sekolah")->fetchAll();
@@ -605,6 +633,10 @@ function render_siswa_index(PDO $pdo): void {
         $groups[$r['id_sekolah']]['nama'] = $r['nama_sekolah'];
         $groups[$r['id_sekolah']]['rows'][$r['kelas']][] = $r;
     }
+    $expanded = (int)($_GET['expand'] ?? 0);
+    $keep = static function (int $id, bool $open = false) use ($q, $fs): string {
+        return '?page=siswa&q=' . rawurlencode($q) . '&id_sekolah=' . $fs . '&expand=' . ($open ? $id : 0);
+    };
     ?>
     <div class="flex justify-between mb-2"><h1>Daftar Siswa <span class="count-pill"><?= count($rows) ?></span></h1>
         <a href="?page=siswa&action=create" class="btn btn-primary">+ Tambah</a></div>
@@ -619,9 +651,27 @@ function render_siswa_index(PDO $pdo): void {
     </form>
     <?php if (!$groups): ?>
         <div class="card empty-state"><h2>Siswa tidak ditemukan</h2><p class="text-muted">Ubah kata pencarian atau pilih sekolah lain.</p></div>
-    <?php else: foreach ($groups as $school): ?>
+    <?php else: foreach ($groups as $schoolId => $school):
+        $allSchoolRows = array_merge(...array_values($school['rows']));
+        $isExpanded = $expanded === (int)$schoolId;
+        $previewRows = array_slice($allSchoolRows, 0, 3);
+        ?>
         <section class="school-group card">
-            <div class="school-heading"><div><h2><?= e($school['nama']) ?></h2><span class="text-muted"><?= count(array_merge(...array_values($school['rows']))) ?> siswa</span></div></div>
+            <div class="school-heading">
+                <div><h2><?= e($school['nama']) ?></h2><span class="text-muted"><?= count($allSchoolRows) ?> siswa</span></div>
+                <?php if ($isExpanded): ?>
+                    <a class="btn btn-secondary btn-sm" href="<?= e($keep($schoolId)) ?>">Sembunyikan</a>
+                <?php else: ?>
+                    <a class="btn btn-primary btn-sm" href="<?= e($keep($schoolId, true)) ?>">Lihat Semua Siswa</a>
+                <?php endif ?>
+            </div>
+            <?php if (!$isExpanded): ?>
+                <div class="student-preview">
+                    <span class="text-muted">Preview siswa:</span>
+                    <?php foreach ($previewRows as $r): ?><span class="preview-name"><?= e($r['nama_siswa']) ?></span><?php endforeach ?>
+                    <?php if (count($allSchoolRows) > count($previewRows)): ?><span class="text-muted">+ <?= count($allSchoolRows) - count($previewRows) ?> siswa lainnya</span><?php endif ?>
+                </div>
+            <?php else: ?>
             <div class="class-grid">
             <?php foreach ($school['rows'] as $kelas => $classRows): ?>
                 <div class="class-group">
@@ -635,6 +685,7 @@ function render_siswa_index(PDO $pdo): void {
                 </div>
             <?php endforeach ?>
             </div>
+            <?php endif ?>
         </section>
     <?php endforeach; endif ?>
     <?php
@@ -1219,13 +1270,27 @@ function render_laporan(PDO $pdo): void {
     $jenis = $_GET['jenis'] ?? 'porsi';
     $tgl_a = $_GET['tgl_awal']  ?? date('Y-m-01');
     $tgl_z = $_GET['tgl_akhir'] ?? date('Y-m-d');
+    $hari  = $_GET['tanggal']   ?? date('Y-m-d');
     ?>
     <h1>Laporan</h1>
     <p>
         <a class="btn <?= $jenis==='porsi'?'btn-primary':'btn-secondary' ?>" href="?page=laporan&jenis=porsi">Porsi</a>
         <a class="btn <?= $jenis==='pemakaian'?'btn-primary':'btn-secondary' ?>" href="?page=laporan&jenis=pemakaian">Pemakaian Bahan</a>
+        <a class="btn <?= $jenis==='alergi'?'btn-primary':'btn-secondary' ?>" href="?page=laporan&jenis=alergi">Siswa Alergi</a>
+        <a class="btn <?= $jenis==='kebutuhan'?'btn-primary':'btn-secondary' ?>" href="?page=laporan&jenis=kebutuhan">Kebutuhan Bahan</a>
+        <a class="btn <?= $jenis==='belum'?'btn-primary':'btn-secondary' ?>" href="?page=laporan&jenis=belum">Belum Menerima</a>
         <a class="btn <?= $jenis==='stok'?'btn-primary':'btn-secondary' ?>" href="?page=laporan&jenis=stok">Riwayat Stok</a>
     </p>
+    <?php if ($jenis === 'belum'): ?>
+    <form method="get" class="card mb-2 flex">
+        <input type="hidden" name="page" value="laporan">
+        <input type="hidden" name="jenis" value="belum">
+        <div class="form-group" style="flex:1;margin:0"><label>Tanggal</label><input type="date" name="tanggal" value="<?= e($hari) ?>"></div>
+        <button class="btn btn-secondary" style="align-self:flex-end">Filter</button>
+        <a class="btn btn-primary" style="align-self:flex-end"
+           href="?page=laporan&jenis=belum&tanggal=<?= e($hari) ?>&export=csv">Export CSV</a>
+    </form>
+    <?php else: ?>
     <form method="get" class="card mb-2 flex">
         <input type="hidden" name="page" value="laporan">
         <input type="hidden" name="jenis" value="<?= e($jenis) ?>">
@@ -1235,6 +1300,7 @@ function render_laporan(PDO $pdo): void {
         <a class="btn btn-primary" style="align-self:flex-end"
            href="?page=laporan&jenis=<?= $jenis ?>&tgl_awal=<?= e($tgl_a) ?>&tgl_akhir=<?= e($tgl_z) ?>&export=csv">Export CSV</a>
     </form>
+    <?php endif ?>
     <div class="card">
     <?php if ($jenis === 'porsi'):
         $st = $pdo->prepare("SELECT p.tanggal, s.nama_sekolah, m.nama_menu, d.nama_dapur, p.porsi_dikirim, p.porsi_diterima, p.status
@@ -1274,6 +1340,67 @@ function render_laporan(PDO $pdo): void {
             <?php foreach ($rows as $r): ?><tr>
                 <td><?= e($r['tanggal']) ?></td><td><?= e($r['nama_bahan']) ?></td>
                 <td><?= e($r['total']) ?> <?= e($r['satuan']) ?></td><td><?= e($r['refs'] ?: '-') ?></td>
+            </tr><?php endforeach ?>
+        </table><?php endif;
+    elseif ($jenis === 'alergi'):
+        $st = $pdo->query("SELECT s.nama_siswa, sk.nama_sekolah, s.kelas, b.nama_bahan, a.keterangan
+            FROM alergi_siswa a
+            INNER JOIN siswa s ON s.id_sekolah = a.id_sekolah AND s.id_siswa = a.id_siswa
+            INNER JOIN sekolah sk ON sk.id_sekolah = a.id_sekolah
+            INNER JOIN bahan_baku b ON b.id_bahan = a.id_bahan
+            ORDER BY sk.nama_sekolah, s.kelas, s.nama_siswa, b.nama_bahan");
+        $rows = $st->fetchAll();
+        ?><h2 style="margin:0 0 12px">Daftar Siswa Alergi</h2>
+        <?php if (!$rows): ?><p class="text-muted">Belum ada data alergi siswa.</p>
+        <?php else: ?>
+        <p class="text-muted"><?= count($rows) ?> catatan alergi.</p>
+        <table class="stack">
+            <tr><th>Nama Siswa</th><th>Sekolah</th><th>Kelas</th><th>Bahan Alergi</th><th>Keterangan</th></tr>
+            <?php foreach ($rows as $r): ?><tr>
+                <td data-label="Nama Siswa"><strong><?= e($r['nama_siswa']) ?></strong></td>
+                <td data-label="Sekolah"><?= e($r['nama_sekolah']) ?></td>
+                <td data-label="Kelas"><?= e($r['kelas']) ?></td>
+                <td data-label="Bahan Alergi"><?= e($r['nama_bahan']) ?></td>
+                <td data-label="Keterangan"><?= e($r['keterangan'] ?: '-') ?></td>
+            </tr><?php endforeach ?>
+        </table><?php endif;
+    elseif ($jenis === 'kebutuhan'):
+        $st = $pdo->prepare("SELECT b.nama_bahan, b.satuan, SUM(dmb.jumlah_per_porsi * p.porsi_dikirim) AS total
+            FROM pengiriman_harian p
+            INNER JOIN detail_menu_bahan dmb ON dmb.id_menu = p.id_menu
+            INNER JOIN bahan_baku b ON b.id_bahan = dmb.id_bahan
+            WHERE p.tanggal BETWEEN ? AND ? AND p.status <> 'dibatalkan'
+            GROUP BY b.id_bahan, b.nama_bahan, b.satuan
+            ORDER BY b.nama_bahan");
+        $st->execute([$tgl_a, $tgl_z]);
+        $rows = $st->fetchAll();
+        ?><h2 style="margin:0 0 12px">Kebutuhan Bahan <?= e($tgl_a) ?> s/d <?= e($tgl_z) ?></h2>
+        <?php if (!$rows): ?><p class="text-muted">Tidak ada pengiriman pada rentang ini.</p>
+        <?php else: ?><table class="stack">
+            <tr><th>Bahan</th><th>Total Kebutuhan</th><th>Satuan</th></tr>
+            <?php foreach ($rows as $r): ?><tr>
+                <td data-label="Bahan"><strong><?= e($r['nama_bahan']) ?></strong></td>
+                <td data-label="Total Kebutuhan"><?= number_format((float)$r['total'], 2) ?></td>
+                <td data-label="Satuan"><?= e($r['satuan']) ?></td>
+            </tr><?php endforeach ?>
+        </table><?php endif;
+    elseif ($jenis === 'belum'):
+        $st = $pdo->prepare("SELECT s.nama_sekolah, s.jenjang
+            FROM sekolah s
+            LEFT JOIN pengiriman_harian p ON p.id_sekolah = s.id_sekolah AND p.tanggal = ? AND p.status <> 'dibatalkan'
+            WHERE p.id_pengiriman IS NULL
+            ORDER BY s.nama_sekolah");
+        $st->execute([$hari]);
+        $rows = $st->fetchAll();
+        ?><h2 style="margin:0 0 12px">Sekolah Belum Menerima &mdash; <?= e($hari) ?></h2>
+        <?php if (!$rows): ?><p style="color:var(--acc);font-weight:600">Semua sekolah sudah menerima distribusi pada tanggal ini.</p>
+        <?php else: ?>
+        <p class="text-muted"><?= count($rows) ?> sekolah belum menerima distribusi.</p>
+        <table class="stack">
+            <tr><th>Sekolah</th><th>Jenjang</th></tr>
+            <?php foreach ($rows as $r): ?><tr>
+                <td data-label="Sekolah"><strong><?= e($r['nama_sekolah']) ?></strong></td>
+                <td data-label="Jenjang"><?= e($r['jenjang']) ?></td>
             </tr><?php endforeach ?>
         </table><?php endif;
     else:
@@ -1384,6 +1511,9 @@ input[type=checkbox]{width:auto}
 .student-row small{color:var(--muted);font-size:.75rem;margin-top:1px}
 .school-detail-class{margin-bottom:12px}
 .empty-state{text-align:center;padding:32px}
+.student-preview{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 2px;font-size:.86rem}
+.preview-name{background:#f6f2e9;border:1px solid var(--line);border-radius:999px;padding:5px 9px;color:var(--ink)}
+
 .delivery-group{animation:rise-in .35s ease both}
 .delivery-group-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
 .delivery-group-head h2{margin:0 0 2px}
