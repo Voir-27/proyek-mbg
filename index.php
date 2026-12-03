@@ -1,4 +1,8 @@
 <?php
+// ini_set('display_errors', '1');
+// ini_set('display_startup_errors', '1');
+// error_reporting(E_ALL);
+
 declare(strict_types=1);
 session_start();
 date_default_timezone_set('Asia/Jakarta');
@@ -7,10 +11,10 @@ date_default_timezone_set('Asia/Jakarta');
 // KONFIGURASI — ubah sesuai server Anda
 // ============================================================
 $cfg = [
-    'db_host'            => '127.0.0.1',
-    'db_name'            => 'db_mbg',
-    'db_user'            => 'root',
-    'db_pass'            => '',
+    'db_host'            => 'localhost',
+    'db_name'            => 'devoir_mbg',
+    'db_user'            => 'devoir_mbg',
+    'db_pass'            => 'Radhitya*27',
     'stok_rendah_persen' => 20,
 ];
 
@@ -36,7 +40,7 @@ try {
 // ============================================================
 // HELPER
 // ============================================================
-function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
+function e(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 function redirect(string $u): never { header("Location: $u"); exit; }
 function flash(string $t, string $m): void { $_SESSION['flash'] = ['t'=>$t,'m'=>$m]; }
 function flash_out(): void {
@@ -620,71 +624,158 @@ function render_sekolah_show(PDO $pdo): void {
 function render_siswa_index(PDO $pdo): void {
     $fs = (int)($_GET['id_sekolah'] ?? 0);
     $q  = trim($_GET['q'] ?? '');
-    $sql = "SELECT * FROM v_siswa_detail WHERE 1=1";
+
+    // ------------------------------------------------------------
+    // Query: join langsung, TIDAK lewat view (lebih tahan banting)
+    // ------------------------------------------------------------
+    $sql = "SELECT sw.id_sekolah, sw.id_siswa, sw.nama_siswa, sw.kelas,
+                   sk.nama_sekolah, sk.jenjang
+            FROM siswa sw
+            LEFT JOIN sekolah sk ON sk.id_sekolah = sw.id_sekolah
+            WHERE 1=1";
     $p = [];
-    if ($fs) { $sql .= " AND id_sekolah=?"; $p[] = $fs; }
-    if ($q)  { $sql .= " AND (nama_siswa LIKE ? OR kelas LIKE ?)"; $p[] = "%$q%"; $p[] = "%$q%"; }
-    $sql .= " ORDER BY nama_sekolah, kelas, nama_siswa";
-    $st = $pdo->prepare($sql); $st->execute($p);
-    $rows = $st->fetchAll();
-    $sekolah = $pdo->query("SELECT id_sekolah, nama_sekolah FROM sekolah ORDER BY nama_sekolah")->fetchAll();
+    if ($fs) { $sql .= " AND sw.id_sekolah = ?"; $p[] = $fs; }
+    if ($q)  { $sql .= " AND (sw.nama_siswa LIKE ? OR sw.kelas LIKE ?)";
+               $p[] = "%$q%"; $p[] = "%$q%"; }
+    $sql .= " ORDER BY sk.nama_sekolah, sw.kelas, sw.nama_siswa";
+
+    try {
+        $st = $pdo->prepare($sql);
+        $st->execute($p);
+        $rows = $st->fetchAll();
+    } catch (PDOException $e) {
+        // Tampilkan error di layar supaya kelihatan penyebabnya
+        error_log('siswa_index: ' . $e->getMessage());
+        echo '<div class="alert alert-error">'
+           . '<strong>Gagal memuat data siswa.</strong><br>'
+           . htmlspecialchars($e->getMessage())
+           . '</div>';
+        return;
+    }
+
+    // Dropdown filter sekolah (dibungkus try juga, untuk amannya)
+    try {
+        $sekolah = $pdo->query(
+            "SELECT id_sekolah, nama_sekolah FROM sekolah ORDER BY nama_sekolah"
+        )->fetchAll();
+    } catch (PDOException $e) {
+        $sekolah = [];
+    }
+
+    // ------------------------------------------------------------
+    // Grouping per sekolah -> per kelas
+    // ------------------------------------------------------------
     $groups = [];
     foreach ($rows as $r) {
-        $groups[$r['id_sekolah']]['nama'] = $r['nama_sekolah'];
-        $groups[$r['id_sekolah']]['rows'][$r['kelas']][] = $r;
+        $sid = (int)$r['id_sekolah'];
+        if (!isset($groups[$sid])) {
+            $groups[$sid] = [
+                'nama' => $r['nama_sekolah'] ?? '(sekolah tidak ditemukan)',
+                'rows' => [],
+            ];
+        }
+        $groups[$sid]['rows'][$r['kelas']][] = $r;
     }
+
     $expanded = (int)($_GET['expand'] ?? 0);
     $keep = static function (int $id, bool $open = false) use ($q, $fs): string {
-        return '?page=siswa&q=' . rawurlencode($q) . '&id_sekolah=' . $fs . '&expand=' . ($open ? $id : 0);
+        return '?page=siswa&q=' . rawurlencode($q)
+             . '&id_sekolah=' . $fs
+             . '&expand=' . ($open ? $id : 0);
     };
     ?>
-    <div class="flex justify-between mb-2"><h1>Daftar Siswa <span class="count-pill"><?= count($rows) ?></span></h1>
-        <a href="?page=siswa&action=create" class="btn btn-primary">+ Tambah</a></div>
+    <div class="flex justify-between mb-2">
+        <h1>Daftar Siswa <span class="count-pill"><?= count($rows) ?></span></h1>
+        <a href="?page=siswa&action=create" class="btn btn-primary">+ Tambah</a>
+    </div>
+
     <form method="get" class="card mb-2 flex filter-bar">
         <input type="hidden" name="page" value="siswa">
-        <div class="form-group" style="flex:1;margin:0"><label>Cari nama / kelas</label><input name="q" value="<?= e($q) ?>" placeholder="Contoh: Andi atau 7A"></div>
-        <div class="form-group" style="flex:1;margin:0"><label>Sekolah</label>
-            <select name="id_sekolah"><option value="">Semua sekolah</option>
-            <?php foreach ($sekolah as $s): ?><option value="<?= $s['id_sekolah'] ?>" <?= $fs==$s['id_sekolah']?'selected':'' ?>><?= e($s['nama_sekolah']) ?></option><?php endforeach ?>
-            </select></div>
+        <div class="form-group" style="flex:1;margin:0">
+            <label>Cari nama / kelas</label>
+            <input name="q" value="<?= e($q) ?>" placeholder="Contoh: Andi atau 7A">
+        </div>
+        <div class="form-group" style="flex:1;margin:0">
+            <label>Sekolah</label>
+            <select name="id_sekolah">
+                <option value="">Semua sekolah</option>
+                <?php foreach ($sekolah as $s): ?>
+                    <option value="<?= (int)$s['id_sekolah'] ?>"
+                        <?= $fs == $s['id_sekolah'] ? 'selected' : '' ?>>
+                        <?= e($s['nama_sekolah']) ?>
+                    </option>
+                <?php endforeach ?>
+            </select>
+        </div>
         <button class="btn btn-secondary" style="align-self:flex-end">Terapkan Filter</button>
     </form>
+
     <?php if (!$groups): ?>
-        <div class="card empty-state"><h2>Siswa tidak ditemukan</h2><p class="text-muted">Ubah kata pencarian atau pilih sekolah lain.</p></div>
+        <div class="card empty-state">
+            <h2>Siswa tidak ditemukan</h2>
+            <p class="text-muted">
+                <?php if ($q !== '' || $fs): ?>
+                    Tidak ada siswa yang cocok dengan filter. Coba ubah kata kunci atau pilih sekolah lain.
+                <?php else: ?>
+                    Belum ada data siswa. Klik <strong>+ Tambah</strong> untuk menambahkan siswa pertama.
+                <?php endif ?>
+            </p>
+        </div>
     <?php else: foreach ($groups as $schoolId => $school):
         $allSchoolRows = array_merge(...array_values($school['rows']));
-        $isExpanded = $expanded === (int)$schoolId;
-        $previewRows = array_slice($allSchoolRows, 0, 3);
+        $isExpanded    = $expanded === (int)$schoolId;
+        $previewRows   = array_slice($allSchoolRows, 0, 3);
         ?>
         <section class="school-group card">
             <div class="school-heading">
-                <div><h2><?= e($school['nama']) ?></h2><span class="text-muted"><?= count($allSchoolRows) ?> siswa</span></div>
+                <div>
+                    <h2><?= e($school['nama']) ?></h2>
+                    <span class="text-muted"><?= count($allSchoolRows) ?> siswa</span>
+                </div>
                 <?php if ($isExpanded): ?>
                     <a class="btn btn-secondary btn-sm" href="<?= e($keep($schoolId)) ?>">Sembunyikan</a>
                 <?php else: ?>
                     <a class="btn btn-primary btn-sm" href="<?= e($keep($schoolId, true)) ?>">Lihat Semua Siswa</a>
                 <?php endif ?>
             </div>
+
             <?php if (!$isExpanded): ?>
                 <div class="student-preview">
                     <span class="text-muted">Preview siswa:</span>
-                    <?php foreach ($previewRows as $r): ?><span class="preview-name"><?= e($r['nama_siswa']) ?></span><?php endforeach ?>
-                    <?php if (count($allSchoolRows) > count($previewRows)): ?><span class="text-muted">+ <?= count($allSchoolRows) - count($previewRows) ?> siswa lainnya</span><?php endif ?>
+                    <?php foreach ($previewRows as $r): ?>
+                        <span class="preview-name"><?= e($r['nama_siswa']) ?></span>
+                    <?php endforeach ?>
+                    <?php if (count($allSchoolRows) > count($previewRows)): ?>
+                        <span class="text-muted">+ <?= count($allSchoolRows) - count($previewRows) ?> siswa lainnya</span>
+                    <?php endif ?>
                 </div>
             <?php else: ?>
-            <div class="class-grid">
-            <?php foreach ($school['rows'] as $kelas => $classRows): ?>
-                <div class="class-group">
-                    <div class="class-heading"><strong>Kelas <?= e($kelas) ?></strong><span><?= count($classRows) ?> siswa</span></div>
-                    <div class="student-list">
-                    <?php foreach ($classRows as $r): ?><div class="student-row">
-                        <a href="?page=siswa&action=show&id_sekolah=<?= $r['id_sekolah'] ?>&id_siswa=<?= $r['id_siswa'] ?>"><strong><?= e($r['nama_siswa']) ?></strong><small>ID <?= (int)$r['id_siswa'] ?></small></a>
-                        <span><a class="btn btn-secondary btn-sm" href="?page=siswa&action=edit&id_sekolah=<?= $r['id_sekolah'] ?>&id_siswa=<?= $r['id_siswa'] ?>">Edit</a></span>
-                    </div><?php endforeach ?>
+                <div class="class-grid">
+                <?php foreach ($school['rows'] as $kelas => $classRows): ?>
+                    <div class="class-group">
+                        <div class="class-heading">
+                            <strong>Kelas <?= e($kelas) ?></strong>
+                            <span><?= count($classRows) ?> siswa</span>
+                        </div>
+                        <div class="student-list">
+                        <?php foreach ($classRows as $r): ?>
+                            <div class="student-row">
+                                <a href="?page=siswa&action=show&id_sekolah=<?= (int)$r['id_sekolah'] ?>&id_siswa=<?= (int)$r['id_siswa'] ?>">
+                                    <strong><?= e($r['nama_siswa']) ?></strong>
+                                    <small>ID <?= (int)$r['id_siswa'] ?></small>
+                                </a>
+                                <span>
+                                    <a class="btn btn-secondary btn-sm"
+                                       href="?page=siswa&action=edit&id_sekolah=<?= (int)$r['id_sekolah'] ?>&id_siswa=<?= (int)$r['id_siswa'] ?>">
+                                        Edit
+                                    </a>
+                                </span>
+                            </div>
+                        <?php endforeach ?>
+                        </div>
                     </div>
+                <?php endforeach ?>
                 </div>
-            <?php endforeach ?>
-            </div>
             <?php endif ?>
         </section>
     <?php endforeach; endif ?>
